@@ -1,0 +1,205 @@
+import { createHash, randomBytes } from "node:crypto";
+import jwt from "jsonwebtoken";
+import { db } from "../../config/database";
+import { env } from "../../config/env";
+import { ApiError, isUniqueViolation } from "../../utils/api-error";
+import { hashPassword, verifyPassword } from "../../utils/password";
+import { findPublicUser } from "../users/user.service";
+import {
+  isRoleName,
+  ROLES,
+  type AuthSessionResult,
+  type AuthUser,
+} from "./auth.types";
+import type { LoginInput, RegisterInput } from "./auth.validation";
+
+const JWT_ALGORITHM = "HS256";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+//  access tokens
+
+function signAccessToken(user: AuthUser): string {
+  return jwt.sign({ roles: user.roles }, env.JWT_ACCESS_SECRET, {
+    algorithm: JWT_ALGORITHM,
+    subject: user.id,
+    expiresIn: env.JWT_ACCESS_TTL_SECONDS,
+  });
+}
+
+/*Returns the user in a valid access token, or null if it is invalid or expired. */
+export function verifyAccessToken(token: string): AuthUser | null {
+  try {
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+      algorithms: [JWT_ALGORITHM],
+    });
+    if (
+      typeof payload === "string" ||
+      !payload.sub ||
+      !Array.isArray(payload["roles"])
+    )
+      return null;
+    return {
+      id: payload.sub,
+      roles: (payload["roles"] as unknown[])
+        .filter((r): r is string => typeof r === "string")
+        .filter(isRoleName),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// refresh tokens / sessions
+
+// Only a hash of the refresh token is stored, so a database leak does not leak usable tokens.
+const hashToken = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+
+async function startSession(userId: string): Promise<AuthSessionResult> {
+  const user = await findPublicUser(userId);
+  if (!user) throw ApiError.unauthorized();
+
+  const refreshToken = randomBytes(32).toString("base64url");
+  const refreshTokenExpiresAt = new Date(
+    Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS,
+  );
+  await db.orm.public.AuthSession.create({
+    userId,
+    refreshTokenHash: hashToken(refreshToken),
+    expiresAt: refreshTokenExpiresAt,
+  });
+
+  return {
+    accessToken: signAccessToken({ id: user.id, roles: user.roles }),
+    refreshToken,
+    refreshTokenExpiresAt,
+    user,
+  };
+}
+
+function assertCanSignIn(user: { status: string; deletedAt: Date | null }) {
+  if (user.deletedAt !== null || user.status !== "ACTIVE") {
+    throw ApiError.forbidden(
+      "This account is disabled. Please contact support.",
+      "ACCOUNT_DISABLED",
+    );
+  }
+}
+
+// use cases
+
+/* Creates a customer account and signs it in. */
+export async function register(
+  input: RegisterInput,
+): Promise<AuthSessionResult> {
+  const passwordHash = await hashPassword(input.password);
+
+  let userId: string;
+  try {
+    userId = await db.transaction(async (tx) => {
+      const t = tx.orm.public;
+      const role = await t.Role.where({ name: ROLES.CUSTOMER }).first();
+      if (!role)
+        throw new Error(
+          `Role ${ROLES.CUSTOMER} is missing; run the database seed`,
+        );
+
+      const user = await t.User.create({ email: input.email });
+      await t.UserCredential.create({ userId: user.id, passwordHash });
+      await t.UserProfile.create({
+        userId: user.id,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone ?? null,
+      });
+      await t.UserRole.create({ userId: user.id, roleId: role.id });
+      return user.id;
+    });
+  } catch (err) {
+    if (isUniqueViolation(err, "users_email_key")) {
+      throw ApiError.conflict(
+        "An account with this email already exists",
+        "EMAIL_TAKEN",
+      );
+    }
+    throw err;
+  }
+
+  return startSession(userId);
+}
+
+// Compared against when the email is unknown, so response time does not reveal which emails exist.
+let dummyPasswordHash: Promise<string> | undefined;
+
+export async function login(input: LoginInput): Promise<AuthSessionResult> {
+  const user = await db.orm.public.User.where({ email: input.email })
+    .include("credential")
+    .first();
+
+  dummyPasswordHash ??= hashPassword(randomBytes(16).toString("hex"));
+  const storedHash =
+    user?.credential?.passwordHash ?? (await dummyPasswordHash);
+  const passwordOk = await verifyPassword(input.password, storedHash);
+
+  if (!user || !user.credential || !passwordOk) {
+    throw ApiError.unauthorized(
+      "Invalid email or password",
+      "INVALID_CREDENTIALS",
+    );
+  }
+  assertCanSignIn(user);
+
+  await db.orm.public.User.where({ id: user.id }).update({
+    lastLoginAt: new Date(),
+  });
+  return startSession(user.id);
+}
+
+/** Exchanges a refresh token for a new access token and a new refresh token (rotation). */
+export async function refresh(
+  refreshToken: string | undefined,
+): Promise<AuthSessionResult> {
+  const invalid = () =>
+    ApiError.unauthorized(
+      "Session is invalid or expired. Please sign in again.",
+      "INVALID_SESSION",
+    );
+  if (!refreshToken) throw invalid();
+
+  const sessions = db.orm.public.AuthSession;
+  const session = await sessions
+    .where({ refreshTokenHash: hashToken(refreshToken) })
+    .include("user")
+    .first();
+  if (!session) throw invalid();
+
+  const now = new Date();
+  if (session.revokedAt !== null) {
+    // An already-rotated token was used again: it was probably stolen. End every session of this user.
+    await sessions
+      .where({ userId: session.userId })
+      .where((s) => s.revokedAt.isNull())
+      .updateAll({ revokedAt: now });
+    throw invalid();
+  }
+  if (session.expiresAt <= now) throw invalid();
+  assertCanSignIn(session.user);
+
+  // Conditional revoke: if two requests race with the same token, only one wins.
+  const revoked = await sessions
+    .where({ id: session.id })
+    .where((s) => s.revokedAt.isNull())
+    .updateAndCount({ revokedAt: now });
+  if (revoked === 0) throw invalid();
+
+  return startSession(session.userId);
+}
+
+export async function logout(refreshToken: string | undefined): Promise<void> {
+  if (!refreshToken) return;
+  await db.orm.public.AuthSession.where({
+    refreshTokenHash: hashToken(refreshToken),
+  })
+    .where((s) => s.revokedAt.isNull())
+    .updateAll({ revokedAt: new Date() });
+}

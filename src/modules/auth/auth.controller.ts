@@ -1,0 +1,58 @@
+import type { CookieOptions, Request, Response } from "express";
+import { isProduction } from "../../config/env";
+import * as authService from "./auth.service";
+import type { AuthSessionResult } from "./auth.types";
+import type { LoginInput, RegisterInput } from "./auth.validation";
+
+const REFRESH_COOKIE = "refresh_token";
+
+// The refresh token lives only in an httpOnly cookie scoped to the auth routes,
+// so page scripts cannot read it and it is not sent to any other endpoint.
+const refreshCookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "strict",
+  path: "/api/v1/auth",
+};
+
+function sendSession(
+  res: Response,
+  status: number,
+  session: AuthSessionResult,
+) {
+  res.cookie(REFRESH_COOKIE, session.refreshToken, {
+    ...refreshCookieOptions,
+    expires: session.refreshTokenExpiresAt,
+  });
+  res
+    .status(status)
+    .json({ data: { accessToken: session.accessToken, user: session.user } });
+}
+
+const readRefreshCookie = (req: Request): string | undefined => {
+  const value: unknown = req.cookies?.[REFRESH_COOKIE];
+  return typeof value === "string" ? value : undefined;
+};
+
+export async function register(req: Request, res: Response) {
+  sendSession(res, 201, await authService.register(req.body as RegisterInput));
+}
+
+export async function login(req: Request, res: Response) {
+  sendSession(res, 200, await authService.login(req.body as LoginInput));
+}
+
+export async function refresh(req: Request, res: Response) {
+  try {
+    sendSession(res, 200, await authService.refresh(readRefreshCookie(req)));
+  } catch (err) {
+    res.clearCookie(REFRESH_COOKIE, refreshCookieOptions);
+    throw err;
+  }
+}
+
+export async function logout(req: Request, res: Response) {
+  await authService.logout(readRefreshCookie(req));
+  res.clearCookie(REFRESH_COOKIE, refreshCookieOptions);
+  res.status(204).end();
+}

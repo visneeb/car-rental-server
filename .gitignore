@@ -37,3 +37,6 @@ Thumbs.db
 # Local database
 postgres_data/
 pgdata/
+# Database tools
+.dbeaver/
+.project

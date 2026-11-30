@@ -1,0 +1,45 @@
+model User {
+  id     String     @id @default(uuid()) @db.Uuid
+  email  String     @unique @db.VarChar(255)
+  status UserStatus @default(ACTIVE)
+
+  credential UserCredential?
+  profile    UserProfile?
+  userRoles  UserRole[]
+  sessions   AuthSession[]
+  bookings   Booking[]       @relation("BookingCustomer")
+
+  // Back-office relations
+  reviewedBookings     Booking[]              @relation("BookingReviewer")
+  bookingStatusChanges BookingStatusHistory[] @relation("BookingStatusChangedBy")
+  createdCarRates      CarRate[]              @relation("CarRateCreatedBy")
+  auditLogs            AuditLog[]
+
+  lastLoginAt DateTime? @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3) // soft delete for member management
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+model UserProfile {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @unique @db.Uuid
+
+  firstName   String    @db.VarChar(100)
+  lastName    String    @db.VarChar(100)
+  phone       String?   @db.VarChar(30)
+  dateOfBirth DateTime? @db.Date
+
+  address      String? @db.Text
+  profileImage String? @db.VarChar(500)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}

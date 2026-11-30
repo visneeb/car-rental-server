@@ -1,0 +1,62 @@
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CarStatus {
+  AVAILABLE 
+  MAINTENANCE
+  RETIRED
+}
+
+enum CarCategory {
+  ECONOMY
+  COMPACT
+  SEDAN
+  SUV
+  PICKUP
+  VAN
+  LUXURY
+  SPORTS
+  ELECTRIC
+}
+
+enum Transmission {
+  AUTOMATIC
+  MANUAL
+}
+
+enum FuelType {
+  PETROL
+  DIESEL
+  HYBRID
+  ELECTRIC
+}
+
+enum OptionPricingUnit {
+  PER_BOOKING // flat fee once per booking
+  PER_DAY // multiplied by billed days (a partial day counts as 1)
+  PER_HOUR // multiplied by total billed hours
+}
+
+enum BookingStatus {
+  PENDING // waiting for admin approval
+  APPROVED
+  REJECTED
+  CANCELLED // cancelled by customer or admin
+  IN_PROGRESS // car picked up
+  COMPLETED // car returned
+  NO_SHOW
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  REJECT
+  CANCEL
+  LOGIN
+}

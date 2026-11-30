@@ -1,0 +1,63 @@
+// Hourly / daily rate for a car. Versioned by effective period so an admin
+// can schedule price changes without touching existing bookings
+// (bookings also keep their own price snapshot).
+// The active rate is the row where effectiveFrom <= now < coalesce(effectiveTo, infinity).
+model CarRate {
+  id            String    @id @default(uuid()) @db.Uuid
+  carId         String    @db.Uuid
+  currencyCode  String    @db.Char(3) // ISO 4217, normally the car's country currency
+  hourlyRate    Decimal   @db.Decimal(12, 2)
+  dailyRate     Decimal   @db.Decimal(12, 2)
+  effectiveFrom DateTime  @default(now()) @db.Timestamptz(3)
+  effectiveTo   DateTime? @db.Timestamptz(3) // null = open-ended
+
+  createdById String? @db.Uuid
+
+  car       Car   @relation(fields: [carId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CarRateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([carId, effectiveFrom])
+  @@map("car_rates")
+}
+
+// Catalog of add-ons the business offers (GPS, child seat, full insurance, extra driver...).
+model RentalOption {
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique @db.VarChar(50) // e.g. "CHILD_SEAT"
+  name        String  @db.VarChar(100)
+  description String? @db.Text
+  isActive    Boolean @default(true)
+
+  carOptions CarOption[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("rental_options")
+}
+
+// Which options a specific car offers, and at what price.
+model CarOption {
+  id           String            @id @default(uuid()) @db.Uuid
+  carId        String            @db.Uuid
+  optionId     String            @db.Uuid
+  currencyCode String            @db.Char(3)
+  price        Decimal           @db.Decimal(12, 2)
+  pricingUnit  OptionPricingUnit @default(PER_BOOKING)
+  maxQuantity  Int               @default(1) @db.SmallInt
+  isActive     Boolean           @default(true)
+
+  car    Car          @relation(fields: [carId], references: [id], onDelete: Cascade)
+  option RentalOption @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  bookingOptions BookingOption[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([carId, optionId])
+  @@index([optionId])
+  @@map("car_options")
+}

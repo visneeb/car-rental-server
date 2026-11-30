@@ -1,0 +1,48 @@
+// Destination country. Drives the "filter by country" feature
+// and defines the currency used for prices in that country.
+model Country {
+  id              String  @id @default(uuid()) @db.Uuid
+  code            String  @unique @db.Char(2) // ISO 3166-1 alpha-2, e.g. "TH"
+  name            String  @db.VarChar(100)
+  currencyCode    String  @db.Char(3) // ISO 4217, e.g. "THB"
+  defaultTimezone String  @db.VarChar(64) // IANA, e.g. "Asia/Bangkok"
+  isActive        Boolean @default(true)
+
+  locations Location[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([isActive])
+  @@map("countries")
+}
+
+// A pick-up / return branch. A country can span several timezones,
+// so each branch has its own IANA timezone. All pricing rules
+// ("returned after 14:00", day boundaries) are evaluated in this timezone.
+model Location {
+  id        String   @id @default(uuid()) @db.Uuid
+  countryId String   @db.Uuid
+  code      String   @unique @db.VarChar(20) // e.g. "BKK-SUV"
+  name      String   @db.VarChar(150)
+  city      String   @db.VarChar(100)
+  address   String   @db.Text
+  timezone  String   @db.VarChar(64) // IANA, e.g. "Asia/Bangkok"
+  latitude  Decimal? @db.Decimal(9, 6)
+  longitude Decimal? @db.Decimal(9, 6)
+  phone     String?  @db.VarChar(30)
+  isActive  Boolean  @default(true)
+
+  country Country @relation(fields: [countryId], references: [id], onDelete: Restrict)
+
+  cars           Car[]
+  pickupBookings Booking[] @relation("BookingPickupLocation")
+  returnBookings Booking[] @relation("BookingReturnLocation")
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([countryId, isActive])
+  @@index([city])
+  @@map("locations")
+}

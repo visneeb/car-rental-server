@@ -1,10 +1,8 @@
-// Wall-clock helpers for IANA timezones using only Intl (no date library).
-
 export interface LocalParts {
   year: number;
-  month: number; // 1-12
+  month: number;
   day: number;
-  hour: number; // 0-23
+  hour: number;
   minute: number;
   second: number;
 }
@@ -20,7 +18,8 @@ export function localParts(date: Date, timeZone: string): LocalParts {
     minute: "2-digit",
     second: "2-digit",
   }).formatToParts(date);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  const get = (type: string) =>
+    Number(parts.find((p) => p.type === type)!.value);
   return {
     year: get("year"),
     month: get("month"),
@@ -31,12 +30,14 @@ export function localParts(date: Date, timeZone: string): LocalParts {
   };
 }
 
-/** Converts a local wall-clock time ("2026-12-05T10:00") in `timeZone` to a UTC instant. */
+/* Converts a local wall-clock time ("2026-12-05T10:00") in `timeZone` to a UTC instant. */
 export function zonedTimeToUtc(local: string, timeZone: string): Date {
   const guess = new Date(`${local}Z`);
-  if (Number.isNaN(guess.getTime())) throw new RangeError(`Invalid local time: ${local}`);
+  if (Number.isNaN(guess.getTime()))
+    throw new RangeError(`Invalid local time: ${local}`);
   const p = localParts(guess, timeZone);
-  const offsetMs = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(guess.getTime() / 1000) * 1000;
-  // shortcut: a time inside a DST gap/overlap resolves to one side, fine for pick-up/return slots.
+  const offsetMs =
+    Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) -
+    Math.floor(guess.getTime() / 1000) * 1000;
   return new Date(guess.getTime() - offsetMs);
 }

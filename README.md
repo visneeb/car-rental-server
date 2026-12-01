@@ -1,0 +1,180 @@
+# Car Rental API
+
+REST API for a multi-country car rental service. Customers browse cars, get a price and book. Staff approve bookings and run the branches. A super admin decides which staff role may do what.
+
+**Stack:** Node.js · TypeScript · Express 5 · PostgreSQL 17 · Prisma ORM 8 · Zod
+
+## Quick start
+
+Requirements: Node.js 22+ and Docker.
+
+```bash
+cp .env.example .env          # then set JWT_ACCESS_SECRET to a random 32+ character string
+docker compose up -d          # PostgreSQL on localhost:5433
+npm install
+npm run db:migrate            # creates the schema, constraints included
+npm run db:seed               # sample data; WIPES every table first
+npm run dev                   # http://localhost:4000, health check at /health
+```
+
+Other scripts: `npm test` runs the unit tests (no database needed), `npm run typecheck` checks types.
+
+### Seed accounts (development only)
+
+| Role | Email | Password |
+|---|---|---|
+| Super admin | `superadmin@carrental.local` | `SuperAdmin@123` |
+| Admin (all permissions) | `admin@carrental.local` | `Admin@12345` |
+| Customer | `somchai@example.com`, `yuki@example.com`, `emily@example.com`, `liam@example.com` | `Customer@123` |
+| Customer (suspended) | `mark@example.com` | `Customer@123` |
+
+The seed refuses to run when `NODE_ENV=production`.
+
+## Project structure
+
+```
+prisma/
+  models/*.prisma        data model, one file per area
+  seeds.ts               development data
+migrations/app/          the migration (schema + hand-written constraints)
+src/
+  app.ts                 Express setup: security headers, CORS, body limit, error handler
+  routes.ts              public vs private (login required) route groups
+  config/                validated env vars, database client
+  middlewares/           authenticate, authorize, validate, error handler
+  modules/<feature>/     one folder per feature:
+    *.routes.ts            paths, permission and validation per route
+    *.controller.ts        HTTP in/out only
+    *.service.ts           business rules and queries
+    *.validation.ts        Zod schemas for params, query and body
+    *.test.ts              unit tests
+  utils/                 errors, passwords, time zones, shared schemas
+```
+
+Modules: `auth`, `users`, `locations`, `cars`, `bookings` (customer and admin), `pricing`, `roles`, `audit`.
+
+## API
+
+Base URL: `/api/v1`.
+
+### Conventions
+
+- **Responses:** success returns `{ "data": ... }`. A list also returns `"meta": { page, pageSize, total, totalPages }`.
+- **Errors:** `{ "error": { "code", "message", "details"? } }`, with a stable `code` such as `VALIDATION_ERROR`, `CAR_ALREADY_BOOKED` or `INVALID_STATUS_TRANSITION`.
+  - 400: invalid input
+  - 401: not logged in
+  - 403: missing permission
+  - 404: not found, including other users' bookings
+  - 409: conflicts with current state
+- **Auth:** send `Authorization: Bearer <accessToken>`. The access token lasts 15 minutes. `POST /auth/refresh` issues a new one from the refresh cookie.
+- **Dates:** send ISO 8601 with an offset, e.g. `2027-01-10T10:00:00+07:00`. Responses are in UTC. A booking also returns its branch `timezone` for local display.
+- **Money:** decimal strings, e.g. `"1900.00"`, with a `currencyCode`.
+- **Pagination:** `?page=1&pageSize=20`; `pageSize` is at most 100.
+
+### Public
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/auth/register` | Create a customer account |
+| POST | `/auth/login` | Returns an access token and sets the refresh cookie |
+| POST | `/auth/refresh` | New access token; the refresh token is replaced on every use |
+| POST | `/auth/logout` | Revokes the session |
+| GET | `/countries` | Active countries |
+| GET | `/locations?country=TH` | Active branches |
+| GET | `/cars?country=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
+| GET | `/cars/:id` | Car details, images and add-on options |
+| POST | `/cars/:id/quote` | Price breakdown and availability; stores nothing |
+
+### Logged in
+
+| Method | Path | Description |
+|---|---|---|
+| GET / PATCH | `/users/me` | Your profile |
+| POST | `/bookings` | Book a car; the server calculates the price |
+| GET | `/bookings?status=` | Your bookings |
+| GET | `/bookings/:id` | One of your bookings |
+| PATCH | `/bookings/:id/status` | `{ "status": "CANCELLED", "reason"? }`, allowed before pick-up |
+
+### Admin
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/admin/bookings?status=&locationId=&from=&to=&q=` | `bookings.manage` |
+| GET | `/admin/bookings/:id` | `bookings.manage` (adds the status history) |
+| PATCH | `/admin/bookings/:id` | `bookings.manage` (`{ "adminNote" }`) |
+| PATCH | `/admin/bookings/:id/status` | `bookings.manage` (`{ "status", "reason"? }`) |
+| GET | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view` |
+| GET | `/admin/permissions` | super admin |
+| GET | `/admin/roles` | super admin |
+| PUT | `/admin/roles/:name/permissions` | super admin (`{ "permissions": [...] }`) |
+
+## Business rules
+
+### Booking status
+
+```
+PENDING ──► APPROVED ──► IN_PROGRESS ──► COMPLETED
+   │            │
+   │            ├──► NO_SHOW      (only after the pick-up time)
+   │            └──► CANCELLED
+   ├──► REJECTED                  (reason required)
+   └──► CANCELLED                 (reason required for staff)
+```
+
+- **One source of rules:** the allowed changes live in `src/modules/bookings/booking.types.ts`, and the customer and admin endpoints both check them.
+- **Customers** can only cancel, and only before pick-up.
+- **History:** every change adds a status-history row.
+
+### Pricing
+
+The rate in effect at pick-up applies. Times are judged in the **pick-up branch's timezone**.
+
+1. Each full 24 hours is billed as one day at the daily rate.
+2. The time left over is billed per started hour at the hourly rate.
+3. That time becomes one more day instead when it is over 8 hours, or when the car comes back after 14:00 local time.
+
+Add-ons are charged per booking, per started day or per hour. All sums are done in integer cents. The price is calculated on the server and stored with the booking, so later rate changes don't change existing bookings.
+
+## Security
+
+- **Passwords:** hashed with scrypt and a per-user salt, and compared in constant time.
+- **Tokens:** the access token lives in memory only. The refresh token is in a cookie with `httpOnly`, `SameSite=strict` and `Secure` in production, and is limited to `/api/v1/auth`. It is replaced on every use, and the database stores only its hash.
+- **Who can do what:**
+  - **Roles:** each user has one or more, e.g. `SUPER_ADMIN`, `ADMIN`, `CUSTOMER`.
+  - **Permissions:** each admin route checks one (e.g. `bookings.manage`), read from the database on every request, so a change applies immediately.
+  - **Super admin** passes every check, and only the super admin can change role permissions.
+- **Validation:** every request's params, query and body go through Zod schemas that reject unknown fields. A client therefore cannot send its own `totalAmount`, `status` or `userId`. Malformed ids get a 400 before reaching the database.
+- **Data exposure:** customers only see their own bookings; someone else's returns 404, so ids can't be probed. The public car view hides the licence plate and mileage.
+- **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and a limit of 20 login or register attempts per 15 minutes per IP.
+- **Audit log:** admin actions are written to `audit_logs` with before and after values, actor, IP address and browser. The entry is written in the same transaction as the change.
+
+## Database design
+
+- **Money** is `numeric(12,2)` plus a currency code, never floating point.
+- **Time** is stored as `timestamptz`, which keeps instants in UTC. Branches and bookings keep an IANA timezone, which drives local rules such as "returned after 14:00".
+- **Snapshots:** a booking copies the customer details, rates, option names and prices at booking time, so it stays accurate when those change later.
+- **Soft delete:** cars and users have `deletedAt`, so old bookings keep their references.
+- **Versioned rates:** `car_rates` rows have `effectiveFrom` and `effectiveTo`, so price changes can be scheduled ahead.
+- **No double booking, enforced twice:**
+  1. Creating a booking locks the car's row, then checks for overlapping bookings.
+  2. The `bookings_no_overlap` exclusion constraint makes PostgreSQL itself reject an active booking (PENDING, APPROVED, IN_PROGRESS) whose `[pickupAt, returnAt)` range overlaps another for the same car. It holds even for code or SQL that skips the app. Another constraint, `bookings_return_after_pickup`, requires return to be after pick-up.
+- **Why those constraints are hand-written:** the schema format in use can't declare them, so they are written at the end of `migrations/app/*_init/migration.ts`, with a note on the `Booking` model.
+  - Keep their status list in sync with `BLOCKING_STATUSES` in `booking.types.ts`.
+  - Apply schema changes with `migration plan` and `db migrate`, not `prisma db update`, because Prisma does not know these constraints exist.
+- **Permission keys are defined in code** (`src/modules/roles/role.types.ts`). `role_permissions.permission` therefore has no foreign key: the code is the list of valid keys, and the API rejects unknown ones.
+- **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
+
+## Tests
+
+`npm test` runs unit tests for:
+- **Pricing:** day and hour rules, timezones, exact cents.
+- **Status rules:** every pair of statuses.
+- **Request validation:** past dates, over-long rentals, client-sent prices.
+- **Timezone conversion:** including daylight-saving time.
+
+The database constraints and endpoints have been checked by hand. There are no automated integration tests yet.
+
+## Not built yet
+
+- **Admin management** of cars, images, rates, add-ons, branches and users. The planned permissions already exist: `cars.manage`, `pricing.manage`, `locations.manage`, `users.manage`.
+- **Reports**, **payments**, **discounts and tax** (always `0.00` for now), **image upload** (images are URLs), and **email notifications**.

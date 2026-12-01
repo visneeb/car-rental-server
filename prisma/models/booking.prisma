@@ -61,6 +61,9 @@ model Booking {
   @@index([status, createdAt])
   @@index([carId, pickupAt, returnAt]) // availability / overlap checks
   @@index([pickupAt]) // reports by period
+  // Hand-written at the end of migration *_init (this schema format can't declare them):
+  //   bookings_return_after_pickup  CHECK ("returnAt" > "pickupAt")
+  //   bookings_no_overlap           EXCLUDE: an active booking's time range can't overlap another for the same car
   @@map("bookings")
 }
 

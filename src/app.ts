@@ -4,8 +4,7 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
-import { authRoutes } from "./modules/auth/auth.routes";
-import { userRoutes } from "./modules/users/user.routes";
+import { privateRoutes, publicRoutes } from "./routes";
 
 export function createApp() {
   const app = express();
@@ -24,8 +23,8 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
-  app.use("/api/v1/auth", authRoutes);
-  app.use("/api/v1/users", userRoutes);
+  // Public first: anything it doesn't match falls through to the private routes.
+  app.use("/api/v1", publicRoutes, privateRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

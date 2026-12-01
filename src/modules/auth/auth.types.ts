@@ -1,6 +1,7 @@
 import type { PublicUser } from "../users/user.types";
 
 export const ROLES = {
+  SUPER_ADMIN: "SUPER_ADMIN",
   ADMIN: "ADMIN",
   CUSTOMER: "CUSTOMER",
 } as const;

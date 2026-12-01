@@ -3,7 +3,8 @@ model Role {
   name        String  @unique @db.VarChar(50)
   description String? @db.VarChar(255)
 
-  userRoles UserRole[]
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -24,4 +25,16 @@ model UserRole {
   @@id([userId, roleId])
   @@index([roleId])
   @@map("user_roles")
+}
+
+model RolePermission {
+  roleId     String @db.Uuid
+  permission String @db.VarChar(100)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  grantedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([roleId, permission])
+  @@map("role_permissions")
 }

@@ -47,6 +47,44 @@ export const toCents = (amount: string | number): number =>
   Math.round(Number(amount) * 100);
 export const fromCents = (cents: number): string => (cents / 100).toFixed(2);
 
+export interface QuoteOption {
+  carOptionId: string;
+  name: string;
+  pricingUnit: OptionPricingUnit;
+  unitPrice: string;
+  quantity: number;
+}
+
+/* Full price breakdown for a rental. Sums in integer cents so decimals never drift. */
+export function quote(
+  period: BillablePeriod,
+  rate: { hourlyRate: string; dailyRate: string },
+  options: QuoteOption[],
+) {
+  const lines = options.map((o) => ({
+    ...o,
+    totalPrice: fromCents(
+      toCents(o.unitPrice) * o.quantity * optionUnits(o.pricingUnit, period),
+    ),
+  }));
+  const rental = rentalCents(period, rate);
+  const optionsTotal = lines.reduce((sum, l) => sum + toCents(l.totalPrice), 0);
+  return {
+    billedDays: period.days,
+    billedHours: period.hours,
+    hourlyRate: rate.hourlyRate,
+    dailyRate: rate.dailyRate,
+    options: lines,
+    rentalAmount: fromCents(rental),
+    optionsAmount: fromCents(optionsTotal),
+    discountAmount: "0.00",
+    taxAmount: "0.00",
+    totalAmount: fromCents(rental + optionsTotal),
+  };
+}
+
+export type Quote = ReturnType<typeof quote>;
+
 export function rentalCents(
   period: BillablePeriod,
   rate: { hourlyRate: string; dailyRate: string },

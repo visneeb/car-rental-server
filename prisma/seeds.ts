@@ -4,12 +4,11 @@ import { db } from "../src/config/database";
 import {
   billablePeriod,
   fromCents,
-  optionUnits,
-  rentalCents,
+  quote,
   toCents,
   type OptionPricingUnit,
 } from "../src/modules/pricing/pricing.service";
-import { PERMISSION_KEYS } from "../src/modules/permissions/permission.types";
+import { PERMISSION_KEYS } from "../src/modules/roles/role.types";
 import { hashPassword } from "../src/utils/password";
 import { localParts, zonedTimeToUtc } from "../src/utils/date-time";
 
@@ -24,6 +23,7 @@ type BookingStatus =
   | "COMPLETED"
   | "NO_SHOW";
 
+const SUPER_ADMIN_PASSWORD = "SuperAdmin@123";
 const ADMIN_PASSWORD = "Admin@12345";
 const CUSTOMER_PASSWORD = "Customer@123";
 
@@ -741,7 +741,7 @@ async function seed(tx: Tx) {
   await wipe(tx);
 
   // Roles & users
-  await t.Role.create({
+  const superAdminRole = await t.Role.create({
     name: "SUPER_ADMIN",
     description: "Full access; passes every role check",
   });
@@ -756,10 +756,23 @@ async function seed(tx: Tx) {
     description: "Can browse cars and make bookings",
   });
 
-  const [adminHash, customerHash] = await Promise.all([
+  const [superAdminHash, adminHash, customerHash] = await Promise.all([
+    hashPassword(SUPER_ADMIN_PASSWORD),
     hashPassword(ADMIN_PASSWORD),
     hashPassword(CUSTOMER_PASSWORD),
   ]);
+
+  const superAdmin = await t.User.create({ email: "superadmin@carrental.local" });
+  await t.UserCredential.create({
+    userId: superAdmin.id,
+    passwordHash: superAdminHash,
+  });
+  await t.UserProfile.create({
+    userId: superAdmin.id,
+    firstName: "Super",
+    lastName: "Admin",
+  });
+  await t.UserRole.create({ userId: superAdmin.id, roleId: superAdminRole.id });
 
   const admin = await t.User.create({
     email: "admin@carrental.local",
@@ -932,24 +945,19 @@ async function seed(tx: Tx) {
     const returnAt = localDateTime(b.return, pickupLoc.timezone);
     const period = billablePeriod(pickupAt, returnAt, pickupLoc.timezone);
 
-    const lines = Object.entries(b.options ?? {}).map(([code, quantity]) => {
+    const selected = Object.entries(b.options ?? {}).map(([code, quantity]) => {
       const offered = car.options.get(code);
       if (!offered) throw new Error(`Car ${b.plate} does not offer ${code}`);
       const def = rentalOptions.find((o) => o.code === code)!;
-      const totalCents =
-        toCents(offered.price) * quantity * optionUnits(def.unit, period);
       return {
         carOptionId: offered.id,
         name: def.name,
         pricingUnit: def.unit,
         unitPrice: offered.price,
         quantity,
-        totalPrice: fromCents(totalCents),
-        totalCents,
       };
     });
-    const rentalAmount = rentalCents(period, car.rate);
-    const optionsAmount = lines.reduce((sum, l) => sum + l.totalCents, 0);
+    const { options: lines, ...price } = quote(period, car.rate, selected);
 
     const createdAt = new Date(
       Math.min(
@@ -976,15 +984,7 @@ async function seed(tx: Tx) {
       driverLicenseCountry: user.licenseCountry,
       status: b.status,
       currencyCode: pickupLoc.currency,
-      hourlyRate: car.rate.hourlyRate,
-      dailyRate: car.rate.dailyRate,
-      billedDays: period.days,
-      billedHours: period.hours,
-      rentalAmount: fromCents(rentalAmount),
-      optionsAmount: fromCents(optionsAmount),
-      discountAmount: "0.00",
-      taxAmount: "0.00",
-      totalAmount: fromCents(rentalAmount + optionsAmount),
+      ...price,
       customerNote: b.note ?? null,
       reviewedById: reviewed ? admin.id : null,
       reviewedAt: reviewed ? reviewedAt : null,
@@ -995,7 +995,7 @@ async function seed(tx: Tx) {
       updatedAt: reviewed ? reviewedAt : createdAt,
     });
 
-    for (const { totalCents: _, ...line } of lines)
+    for (const line of lines)
       await t.BookingOption.create({ bookingId: booking.id, ...line });
 
     // Status trail: PENDING -> (APPROVED -> IN_PROGRESS ->) final status
@@ -1040,7 +1040,7 @@ async function seed(tx: Tx) {
   }
 
   return {
-    users: customers.length + 1,
+    users: customers.length + 2,
     countries: countries.length,
     locations: locations.length,
     cars: cars.length,
@@ -1054,6 +1054,9 @@ async function main() {
     throw new Error("Refusing to seed: this script wipes all data.");
   const counts = await db.transaction(seed);
   console.log("Seeded:", counts);
+  console.log(
+    `Super admin:     superadmin@carrental.local / ${SUPER_ADMIN_PASSWORD}`,
+  );
   console.log(`Admin login:     admin@carrental.local / ${ADMIN_PASSWORD}`);
   console.log(
     `Customer logins: ${customers

@@ -8,8 +8,12 @@ import {
   fn,
   lit,
   primaryKey,
+  rawSql,
   sql,
 } from '@prisma/orm-postgres/migration';
+
+const constraintExists = (table: string, constraint: string) =>
+  `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${constraint}' AND conrelid = '"public"."${table}"'::regclass)`;
 
 export default class M extends Migration<never, End> {
   override readonly endContractJson = endContract;
@@ -1167,6 +1171,56 @@ export default class M extends Migration<never, End> {
           onDelete: 'cascade',
           onUpdate: 'cascade',
         },
+      }),
+
+      // Hand-added booking guards: the database itself rejects bad bookings, whatever code path
+      // or SQL writes them. The prisma7Schema contract source can't declare either constraint,
+      // so they live only here; see the note on model Booking in prisma/models/booking.prisma.
+      // Lets a GiST index mix plain equality ("carId" =) with range overlap (&&).
+      this.createExtension({ extension: 'btree_gist' }),
+      this.addCheckConstraint({
+        schema: 'public',
+        table: 'bookings',
+        constraint: 'bookings_return_after_pickup',
+        expression: '"returnAt" > "pickupAt"',
+      }),
+      // Raw SQL by decision: Prisma 8 has no EXCLUDE constraint factory. Blocks two active
+      // bookings of one car whose [pickupAt, returnAt) ranges overlap; back-to-back is allowed.
+      // Keep the status list in sync with BLOCKING_STATUSES in src/modules/bookings/booking.types.ts.
+      rawSql({
+        id: 'constraint.bookings_no_overlap',
+        label: 'Add exclusion constraint "bookings_no_overlap" on "bookings"',
+        operationClass: 'additive',
+        target: {
+          id: 'postgres',
+          details: {
+            schema: 'public',
+            objectType: 'constraint',
+            name: 'bookings_no_overlap',
+            table: 'bookings',
+          },
+        },
+        precheck: [
+          {
+            description: 'constraint "bookings_no_overlap" does not exist yet',
+            sql: `SELECT NOT (${constraintExists('bookings', 'bookings_no_overlap')})`,
+          },
+        ],
+        execute: [
+          {
+            description: 'add exclusion constraint "bookings_no_overlap"',
+            sql: `ALTER TABLE "public"."bookings"
+  ADD CONSTRAINT "bookings_no_overlap"
+  EXCLUDE USING gist ("carId" WITH =, tstzrange("pickupAt", "returnAt", '[)') WITH &&)
+  WHERE (status IN ('PENDING', 'APPROVED', 'IN_PROGRESS'))`,
+          },
+        ],
+        postcheck: [
+          {
+            description: 'constraint "bookings_no_overlap" exists',
+            sql: constraintExists('bookings', 'bookings_no_overlap'),
+          },
+        ],
       }),
     ];
   }

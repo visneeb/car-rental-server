@@ -1,15 +1,30 @@
 import { Router } from "express";
 import { authenticate } from "./middlewares/authenticate";
+import { auditRoutes } from "./modules/audit/audit.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
-import { permissionRoutes } from "./modules/permissions/permission.routes";
+import { adminBookingRoutes } from "./modules/bookings/admin-booking.routes";
+import { bookingRoutes } from "./modules/bookings/booking.routes";
+import { carRoutes } from "./modules/cars/car.routes";
+import {
+  countryRoutes,
+  locationRoutes,
+} from "./modules/locations/location.routes";
+import { roleRoutes } from "./modules/roles/role.routes";
 import { userRoutes } from "./modules/users/user.routes";
 
 // No login needed.
 export const publicRoutes = Router();
 publicRoutes.use("/auth", authRoutes);
+publicRoutes.use("/countries", countryRoutes);
+publicRoutes.use("/locations", locationRoutes);
+publicRoutes.use("/cars", carRoutes);
 
 // Everything here requires a valid access token (req.user is set).
 export const privateRoutes = Router();
 privateRoutes.use(authenticate);
 privateRoutes.use("/users", userRoutes);
-privateRoutes.use("/permissions", permissionRoutes);
+privateRoutes.use("/bookings", bookingRoutes);
+// /admin/*: each router checks its own permission.
+privateRoutes.use("/admin/bookings", adminBookingRoutes);
+privateRoutes.use("/admin/audit-logs", auditRoutes);
+privateRoutes.use("/admin", roleRoutes);

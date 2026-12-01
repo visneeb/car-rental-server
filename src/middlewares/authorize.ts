@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { ROLES } from "../modules/auth/auth.types";
-import { getPermissions } from "../modules/permissions/permission.service";
-import type { PermissionKey } from "../modules/permissions/permission.types";
+import { getPermissions } from "../modules/roles/role.service";
+import type { PermissionKey } from "../modules/roles/role.types";
 import { ApiError } from "../utils/api-error";
 
 export const authorize =

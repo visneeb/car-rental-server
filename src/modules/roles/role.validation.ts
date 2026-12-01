@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { PERMISSION_KEYS } from "./permission.types";
+import { PERMISSION_KEYS } from "./role.types";
 
 export const roleParamsSchema = z.strictObject({
-  roleName: z.string().trim().min(1).max(50),
+  name: z.string().trim().min(1).max(50),
 });
 
 export const setRolePermissionsSchema = z.strictObject({

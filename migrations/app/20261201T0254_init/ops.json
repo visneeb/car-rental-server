@@ -3757,5 +3757,128 @@
         ]
       }
     ]
+  },
+  {
+    "id": "extension.btree_gist",
+    "label": "Create extension \"btree_gist\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "objectType": "dependency",
+        "name": "btree_gist"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"btree_gist\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "btree_gist"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"btree_gist\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"btree_gist\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"btree_gist\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"btree_gist\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "btree_gist"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"btree_gist\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.bookings.bookings_return_after_pickup",
+    "label": "Add check constraint \"bookings_return_after_pickup\" on \"bookings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "bookings_return_after_pickup",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"bookings_return_after_pickup\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_return_after_pickup",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"bookings_return_after_pickup\" on \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"bookings_return_after_pickup\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\" ADD CONSTRAINT \"bookings_return_after_pickup\" CHECK (\"returnAt\" > \"pickupAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"bookings_return_after_pickup\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "bookings_return_after_pickup",
+          "public",
+          "\"public\".\"bookings\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "constraint.bookings_no_overlap",
+    "label": "Add exclusion constraint \"bookings_no_overlap\" on \"bookings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "constraint",
+        "name": "bookings_no_overlap",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "constraint \"bookings_no_overlap\" does not exist yet",
+        "sql": "SELECT NOT (SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bookings_no_overlap' AND conrelid = '\"public\".\"bookings\"'::regclass))"
+      }
+    ],
+    "execute": [
+      {
+        "description": "add exclusion constraint \"bookings_no_overlap\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\"\n  ADD CONSTRAINT \"bookings_no_overlap\"\n  EXCLUDE USING gist (\"carId\" WITH =, tstzrange(\"pickupAt\", \"returnAt\", '[)') WITH &&)\n  WHERE (status IN ('PENDING', 'APPROVED', 'IN_PROGRESS'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "constraint \"bookings_no_overlap\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bookings_no_overlap' AND conrelid = '\"public\".\"bookings\"'::regclass)"
+      }
+    ]
   }
 ]

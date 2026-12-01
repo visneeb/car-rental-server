@@ -37,12 +37,19 @@ export class ApiError extends Error {
   }
 }
 
-/** True when a database write failed on a unique constraint (Postgres SQLSTATE 23505). */
-export function isUniqueViolation(err: unknown, constraint?: string): boolean {
+function isConstraintError(sqlState: string, err: unknown, constraint?: string) {
   if (typeof err !== "object" || err === null) return false;
   const e = err as { sqlState?: unknown; constraint?: unknown };
   return (
-    e.sqlState === "23505" &&
+    e.sqlState === sqlState &&
     (constraint === undefined || e.constraint === constraint)
   );
 }
+
+/** True when a database write failed on a unique constraint (Postgres SQLSTATE 23505). */
+export const isUniqueViolation = (err: unknown, constraint?: string) =>
+  isConstraintError("23505", err, constraint);
+
+/** True when a database write failed on an exclusion constraint (Postgres SQLSTATE 23P01). */
+export const isExclusionViolation = (err: unknown, constraint?: string) =>
+  isConstraintError("23P01", err, constraint);

@@ -1,7 +1,8 @@
 import { db } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
+import { audit, type Actor } from "../audit/audit.service";
 import { ROLES, type RoleName } from "../auth/auth.types";
-import { isPermissionKey, type PermissionKey } from "./permission.types";
+import { isPermissionKey, type PermissionKey } from "./role.types";
 
 /* Permissions granted to any of the given roles. */
 export async function getPermissions(
@@ -33,6 +34,7 @@ export async function listRoles() {
 
 /* Replaces the role's permission set. */
 export async function setRolePermissions(
+  actor: Actor,
   roleName: string,
   permissions: PermissionKey[],
 ) {
@@ -45,11 +47,23 @@ export async function setRolePermissions(
 
   await db.transaction(async (tx) => {
     const t = tx.orm.public;
-    const role = await t.Role.where({ name: roleName }).first();
+    const role = await t.Role.where({ name: roleName })
+      .include("rolePermissions")
+      .first();
     if (!role) throw ApiError.notFound("Role not found", "ROLE_NOT_FOUND");
+    const before = role.rolePermissions.map((rp): string => rp.permission).sort();
+    const after = [...new Set(permissions)].sort();
+
     await t.RolePermission.where({ roleId: role.id }).deleteAll();
-    for (const permission of new Set(permissions))
+    for (const permission of after)
       await t.RolePermission.create({ roleId: role.id, permission });
+    await audit(t, actor, {
+      action: "UPDATE",
+      entityType: "Role",
+      entityId: role.id,
+      before: { permissions: before },
+      after: { permissions: after },
+    });
   });
   return (await listRoles()).find((r) => r.name === roleName)!;
 }

@@ -9,6 +9,7 @@ import {
   toCents,
   type OptionPricingUnit,
 } from "../src/modules/pricing/pricing.service";
+import { PERMISSION_KEYS } from "../src/modules/permissions/permission.types";
 import { hashPassword } from "../src/utils/password";
 import { localParts, zonedTimeToUtc } from "../src/utils/date-time";
 
@@ -740,10 +741,16 @@ async function seed(tx: Tx) {
   await wipe(tx);
 
   // Roles & users
+  await t.Role.create({
+    name: "SUPER_ADMIN",
+    description: "Full access; passes every role check",
+  });
   const adminRole = await t.Role.create({
     name: "ADMIN",
     description: "Back-office staff: cars, bookings, members, reports",
   });
+  for (const permission of PERMISSION_KEYS)
+    await t.RolePermission.create({ roleId: adminRole.id, permission });
   const customerRole = await t.Role.create({
     name: "CUSTOMER",
     description: "Can browse cars and make bookings",

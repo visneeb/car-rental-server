@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/743ff1bd6bfb129ea97df1acc14ca90bbf355d8f751b6b929c4d2873e3108b88/contract';
-import endContract from '../../snapshots/743ff1bd6bfb129ea97df1acc14ca90bbf355d8f751b6b929c4d2873e3108b88/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8/contract';
+import endContract from '../../snapshots/e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -586,6 +586,23 @@ export default class M extends Migration<never, End> {
       }),
       this.createTable({
         schema: 'public',
+        table: 'role_permissions',
+        columns: [
+          col('grantedAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('permission', 'character varying(100)', {
+            notNull: true,
+            codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 100 } },
+          }),
+          col('roleId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
+        ],
+        constraints: [primaryKey(['roleId', 'permission'])],
+      }),
+      this.createTable({
+        schema: 'public',
         table: 'roles',
         columns: [
           col('createdAt', 'timestamptz(3)', {
@@ -1093,6 +1110,17 @@ export default class M extends Migration<never, End> {
           columns: ['countryId'],
           references: { schema: 'public', table: 'countries', columns: ['id'] },
           onDelete: 'restrict',
+          onUpdate: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'role_permissions',
+        foreignKey: {
+          name: 'role_permissions_roleId_fkey',
+          columns: ['roleId'],
+          references: { schema: 'public', table: 'roles', columns: ['id'] },
+          onDelete: 'cascade',
           onUpdate: 'cascade',
         },
       }),

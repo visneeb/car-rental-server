@@ -52,6 +52,10 @@
       "model": "RentalOption",
       "namespace": "public"
     },
+    "role_permissions": {
+      "model": "RolePermission",
+      "namespace": "public"
+    },
     "roles": {
       "model": "Role",
       "namespace": "public"
@@ -2383,6 +2387,21 @@
               }
             },
             "relations": {
+              "rolePermissions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "roleId"
+                  ]
+                },
+                "to": {
+                  "model": "RolePermission",
+                  "namespace": "public"
+                }
+              },
               "userRoles": {
                 "cardinality": "1:N",
                 "on": {
@@ -2419,6 +2438,70 @@
               },
               "namespaceId": "public",
               "table": "roles"
+            }
+          },
+          "RolePermission": {
+            "fields": {
+              "grantedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "permission": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 100
+                  }
+                }
+              },
+              "roleId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "role": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "roleId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Role",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "grantedAt": {
+                  "column": "grantedAt"
+                },
+                "permission": {
+                  "column": "permission"
+                },
+                "roleId": {
+                  "column": "roleId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "role_permissions"
             }
           },
           "User": {
@@ -4884,6 +4967,63 @@
               },
               "uniques": []
             },
+            "role_permissions": {
+              "columns": {
+                "grantedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "permission": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 100
+                  }
+                },
+                "roleId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "roleId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "role_permissions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "roles"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "roleId",
+                  "permission"
+                ]
+              },
+              "uniques": []
+            },
             "roles": {
               "columns": {
                 "createdAt": {
@@ -5375,10 +5515,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "743ff1bd6bfb129ea97df1acc14ca90bbf355d8f751b6b929c4d2873e3108b88"
+    "storageHash": "e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8"
   },
   "execution": {
-    "executionHash": "340493d8f254d75f66fa178b26a013280a63f5ac04bcf4045dd1e91f99551d26",
+    "executionHash": "755f77df55e09bde095cd865621d52e3429db73dd9dede5f8694e2760e99e88f",
     "mutations": {
       "defaults": [
         {
@@ -5804,6 +5944,20 @@
           "ref": {
             "entry": "rental_options",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "role_permissions",
+            "field": "grantedAt",
             "namespace": "public"
           }
         },

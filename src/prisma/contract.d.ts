@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'743ff1bd6bfb129ea97df1acc14ca90bbf355d8f751b6b929c4d2873e3108b88'>;
+  StorageHashBase<'e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8'>;
 export type ExecutionHash =
-  ExecutionHashBase<'340493d8f254d75f66fa178b26a013280a63f5ac04bcf4045dd1e91f99551d26'>;
+  ExecutionHashBase<'755f77df55e09bde095cd865621d52e3429db73dd9dede5f8694e2760e99e88f'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -767,8 +767,16 @@ export namespace Models {
     id: FieldOutputTypes['public']['Role']['id'];
     name: FieldOutputTypes['public']['Role']['name'];
     updatedAt: FieldOutputTypes['public']['Role']['updatedAt'];
+    rolePermissions: public_RolePermission[];
     userRoles: public_UserRole[];
-    readonly [RelationKeys]?: 'userRoles';
+    readonly [RelationKeys]?: 'rolePermissions' | 'userRoles';
+  };
+  export type public_RolePermission = {
+    grantedAt: FieldOutputTypes['public']['RolePermission']['grantedAt'];
+    permission: FieldOutputTypes['public']['RolePermission']['permission'];
+    roleId: FieldOutputTypes['public']['RolePermission']['roleId'];
+    role: public_Role;
+    readonly [RelationKeys]?: 'role';
   };
   export type public_User = {
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
@@ -844,6 +852,7 @@ export declare const models: {
     Location: Models.public_Location;
     RentalOption: Models.public_RentalOption;
     Role: Models.public_Role;
+    RolePermission: Models.public_RolePermission;
     User: Models.public_User;
     UserCredential: Models.public_UserCredential;
     UserProfile: Models.public_UserProfile;
@@ -2319,6 +2328,48 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly role_permissions: {
+              columns: {
+                readonly grantedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly permission: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 100 };
+                  readonly many: false;
+                };
+                readonly roleId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['roleId', 'permission'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'role_permissions';
+                    readonly columns: readonly ['roleId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'roles';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly roles: {
               columns: {
                 readonly createdAt: {
@@ -2731,6 +2782,10 @@ type ContractBase = Omit<
     readonly rental_options: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'RentalOption';
+    };
+    readonly role_permissions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'RolePermission';
     };
     readonly roles: { readonly namespace: 'public' & NamespaceId; readonly model: 'Role' };
     readonly user_credentials: {
@@ -4266,6 +4321,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly rolePermissions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'RolePermission';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['roleId'];
+                };
+              };
               readonly userRoles: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -4287,6 +4353,50 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly RolePermission: {
+            readonly fields: {
+              readonly grantedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly permission: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 100 };
+                };
+              };
+              readonly roleId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly role: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Role' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['roleId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'role_permissions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly grantedAt: { readonly column: 'grantedAt' };
+                readonly permission: { readonly column: 'permission' };
+                readonly roleId: { readonly column: 'roleId' };
               };
             };
           };
@@ -5025,6 +5135,18 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'rental_options';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'role_permissions';
+            readonly field: 'grantedAt';
             readonly namespace: 'public';
           };
         },

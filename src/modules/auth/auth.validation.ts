@@ -5,7 +5,11 @@ const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .pipe(z.email("Invalid email address").max(255));
+  .pipe(
+    z
+      .email("Invalid email address")
+      .max(255, "Email must be at most 255 characters"),
+  );
 
 const passwordSchema = z
   .string()
@@ -25,7 +29,10 @@ export const registerSchema = z.strictObject({
 
 export const loginSchema = z.strictObject({
   email: emailSchema,
-  password: z.string().min(1, "Password is required").max(128),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(128, "Password must be at most 128 characters"),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

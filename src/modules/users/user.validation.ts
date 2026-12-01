@@ -5,7 +5,11 @@ export const phoneSchema = z
   .trim()
   .regex(/^\+?[0-9][0-9 ()-]{5,28}$/, "Invalid phone number");
 
-export const nameSchema = z.string().trim().min(1).max(100);
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1, "Name is required")
+  .max(100, "Name must be at most 100 characters");
 
 export const updateMeSchema = z
   .strictObject({
@@ -19,7 +23,11 @@ export const updateMeSchema = z
         "Date of birth must be in the past",
       )
       .nullable(),
-    address: z.string().trim().max(500).nullable(),
+    address: z
+      .string()
+      .trim()
+      .max(500, "Address must be at most 500 characters")
+      .nullable(),
   })
   .partial()
   .refine(

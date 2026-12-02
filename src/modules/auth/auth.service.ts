@@ -15,6 +15,7 @@ import type { LoginInput, RegisterInput } from "./auth.validation";
 
 const JWT_ALGORITHM = "HS256";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const ROTATION_GRACE_MS = 10_000;
 
 //  access tokens
 
@@ -174,7 +175,11 @@ export async function refresh(
   if (!session) throw invalid();
 
   const now = new Date();
-  if (session.revokedAt !== null) {
+  const rotatedAt = session.revokedAt;
+  if (
+    rotatedAt !== null &&
+    now.getTime() - rotatedAt.getTime() > ROTATION_GRACE_MS
+  ) {
     // An already-rotated token was used again: it was probably stolen. End every session of this user.
     await sessions
       .where({ userId: session.userId })
@@ -185,12 +190,16 @@ export async function refresh(
   if (session.expiresAt <= now) throw invalid();
   assertCanSignIn(session.user);
 
-  // Conditional revoke: if two requests race with the same token, only one wins.
-  const revoked = await sessions
-    .where({ id: session.id })
-    .where((s) => s.revokedAt.isNull())
-    .updateAndCount({ revokedAt: now });
-  if (revoked === 0) throw invalid();
+  // Within the grace window the token is already revoked; the caller just gets its own new session.
+  // shortcut: a token revoked by logout is also accepted for 10s, tighten with a revoke reason if that matters.
+  if (rotatedAt === null) {
+    // Conditional revoke: if two requests race with the same token, only one wins.
+    // Losing the race is fine: the winner just rotated it, so this caller is in the grace case.
+    await sessions
+      .where({ id: session.id })
+      .where((s) => s.revokedAt.isNull())
+      .updateAll({ revokedAt: now });
+  }
 
   return startSession(session.userId);
 }

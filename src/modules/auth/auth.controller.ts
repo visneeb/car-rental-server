@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, Response } from "express";
 import { isProduction } from "../../config/env";
+import { ApiError } from "../../utils/api-error";
 import * as authService from "./auth.service";
 import type { AuthSessionResult } from "./auth.types";
 import type { LoginInput, RegisterInput } from "./auth.validation";
@@ -46,7 +47,9 @@ export async function refresh(req: Request, res: Response) {
   try {
     sendSession(res, 200, await authService.refresh(readRefreshCookie(req)));
   } catch (err) {
-    res.clearCookie(REFRESH_COOKIE, refreshCookieOptions);
+    // Only a rejected session clears the cookie; a transient failure must not sign the user out.
+    if (err instanceof ApiError && err.status === 401)
+      res.clearCookie(REFRESH_COOKIE, refreshCookieOptions);
     throw err;
   }
 }

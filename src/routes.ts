@@ -4,6 +4,7 @@ import { auditRoutes } from "./modules/audit/audit.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { adminBookingRoutes } from "./modules/bookings/admin-booking.routes";
 import { bookingRoutes } from "./modules/bookings/booking.routes";
+import { adminCarRoutes } from "./modules/cars/admin-car.routes";
 import { carRoutes } from "./modules/cars/car.routes";
 import {
   countryRoutes,
@@ -26,5 +27,6 @@ privateRoutes.use("/users", userRoutes);
 privateRoutes.use("/bookings", bookingRoutes);
 // /admin/*: each router checks its own permission.
 privateRoutes.use("/admin/bookings", adminBookingRoutes);
+privateRoutes.use("/admin/cars", adminCarRoutes);
 privateRoutes.use("/admin/audit-logs", auditRoutes);
 privateRoutes.use("/admin", roleRoutes);

@@ -4,11 +4,14 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
+import { apiLimiter } from "./middlewares/rate-limit";
+import { requestLogger } from "./middlewares/request-logger";
 import { privateRoutes, publicRoutes } from "./routes";
 
 export function createApp() {
   const app = express();
 
+  app.use(requestLogger);
   app.use(helmet());
   app.use(
     cors({
@@ -24,7 +27,7 @@ export function createApp() {
   });
 
   // Public first: anything it doesn't match falls through to the private routes.
-  app.use("/api/v1", publicRoutes, privateRoutes);
+  app.use("/api/v1", apiLimiter, publicRoutes, privateRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

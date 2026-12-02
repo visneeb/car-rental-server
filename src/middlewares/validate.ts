@@ -28,7 +28,7 @@ export const validate =
         }
         continue;
       }
-      // Express 5 defines req.query as a getter, so a plain assignment would be ignored.
+
       Object.defineProperty(req, location, {
         value: result.data,
         writable: true,

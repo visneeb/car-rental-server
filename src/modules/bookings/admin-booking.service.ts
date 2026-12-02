@@ -1,6 +1,7 @@
 import { or } from "@prisma/orm-postgres/orm-client";
 import { db, type Orm } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
+import { likeContains } from "../../utils/like";
 import { pageMeta } from "../../utils/schemas";
 import { audit, type Actor, type AuditAction } from "../audit/audit.service";
 import type {
@@ -8,11 +9,7 @@ import type {
   AdminNoteInput,
   AdminStatusInput,
 } from "./admin-booking.validation";
-import {
-  toBookingDto,
-  withDetails,
-  type BookingRow,
-} from "./booking.service";
+import { toBookingDto, withDetails, type BookingRow } from "./booking.service";
 import { canTransition, type BookingStatus } from "./booking.types";
 
 const withAdminDetails = (t: Orm) =>
@@ -40,7 +37,11 @@ const toAdminSummary = (b: BookingRow) => ({
   updatedAt: b.updatedAt,
 });
 
-const toAdminDetail = ({ reviewedBy, statusHistory, ...b }: AdminBookingRow) => ({
+const toAdminDetail = ({
+  reviewedBy,
+  statusHistory,
+  ...b
+}: AdminBookingRow) => ({
   ...toAdminSummary(b),
   reviewedBy: reviewedBy && { id: reviewedBy.id, email: reviewedBy.email },
   statusHistory: statusHistory.map((h) => ({
@@ -51,9 +52,6 @@ const toAdminDetail = ({ reviewedBy, statusHistory, ...b }: AdminBookingRow) => 
     createdAt: h.createdAt,
   })),
 });
-
-// The user's text is a literal inside LIKE, not a pattern.
-const likeContains = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function listBookings(q: AdminBookingQuery) {
   let query = withDetails(db.orm.public);
@@ -87,7 +85,11 @@ async function findDetail(t: Orm, id: string) {
 
 export const getBooking = (id: string) => findDetail(db.orm.public, id);
 
-export async function updateNote(actor: Actor, id: string, input: AdminNoteInput) {
+export async function updateNote(
+  actor: Actor,
+  id: string,
+  input: AdminNoteInput,
+) {
   return db.transaction(async (tx) => {
     const t = tx.orm.public;
     const b = await t.Booking.where({ id }).forUpdate().first();
@@ -142,7 +144,10 @@ export async function updateStatus(
         reviewedAt: now,
       }),
       ...(to === "REJECTED" && { rejectionReason: reason }),
-      ...(to === "CANCELLED" && { cancelledAt: now, cancellationReason: reason }),
+      ...(to === "CANCELLED" && {
+        cancelledAt: now,
+        cancellationReason: reason,
+      }),
     };
     await t.Booking.where({ id }).update(changes);
     await t.BookingStatusHistory.create({

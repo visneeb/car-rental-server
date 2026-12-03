@@ -103,6 +103,12 @@ Base URL: `/api/v1`.
 | GET | `/admin/bookings/:id` | `bookings.manage` (adds the status history) |
 | PATCH | `/admin/bookings/:id` | `bookings.manage` (`{ "adminNote" }`) |
 | PATCH | `/admin/bookings/:id/status` | `bookings.manage` (`{ "status", "reason"? }`) |
+| GET / POST | `/admin/car-models` | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`) |
+| GET | `/admin/car-models/schema` | `cars.manage` |
+| GET / PATCH | `/admin/car-models/:id` | `cars.manage` (`rates` adds or replaces the listed currencies) |
+| GET / POST | `/admin/cars` | `cars.manage` (a car is `modelId`, `locationId`, `licensePlate`, `color`, `mileageKm`) |
+| GET / PATCH / DELETE | `/admin/cars/:id`, PATCH `/admin/cars/:id/status` | `cars.manage` |
+| GET | `/admin/cars/schema`, POST `/admin/cars/images` | `cars.manage` |
 | GET | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view` |
 | GET | `/admin/permissions` | super admin |
 | GET | `/admin/roles` | super admin |
@@ -154,7 +160,8 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **Time** is stored as `timestamptz`, which keeps instants in UTC. Branches and bookings keep an IANA timezone, which drives local rules such as "returned after 14:00".
 - **Snapshots:** a booking copies the customer details, rates, option names and prices at booking time, so it stays accurate when those change later.
 - **Soft delete:** cars and users have `deletedAt`, so old bookings keep their references.
-- **Versioned rates:** `car_rates` rows have `effectiveFrom` and `effectiveTo`, so price changes can be scheduled ahead.
+- **Models and cars:** `car_models` holds what identical cars share (specs, photos, prices); `cars` holds each vehicle's plate, colour, branch, status and mileage. A car can only be placed at a branch whose currency its model is priced in.
+- **Versioned rates:** `car_model_rates` rows (per model and currency) have `effectiveFrom` and `effectiveTo`, so price changes can be scheduled ahead.
 - **No double booking, enforced twice:**
   1. Creating a booking locks the car's row, then checks for overlapping bookings.
   2. The `bookings_no_overlap` exclusion constraint makes PostgreSQL itself reject an active booking (PENDING, APPROVED, IN_PROGRESS) whose `[pickupAt, returnAt)` range overlaps another for the same car. It holds even for code or SQL that skips the app. Another constraint, `bookings_return_after_pickup`, requires return to be after pick-up.

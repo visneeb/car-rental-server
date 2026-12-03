@@ -122,6 +122,7 @@ Base URL: `/api/v1`.
 
 ```
 PENDING ──► APPROVED ──► IN_PROGRESS ──► COMPLETED
+   │     (only before the pick-up time)
    │            │
    │            ├──► NO_SHOW      (only after the pick-up time)
    │            └──► CANCELLED

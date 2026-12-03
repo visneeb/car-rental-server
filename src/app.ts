@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env";
+import { UPLOAD_DIR } from "./config/uploads";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
 import { apiLimiter } from "./middlewares/rate-limit";
 import { requestLogger } from "./middlewares/request-logger";
@@ -21,6 +22,16 @@ export function createApp() {
   );
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
+
+  // helmet defaults to same-origin for resources, which would block the web app (another origin) from showing photos.
+  app.use(
+    "/uploads",
+    (_req, res, next) => {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      next();
+    },
+    express.static(UPLOAD_DIR, { maxAge: "1y", immutable: true }),
+  );
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });

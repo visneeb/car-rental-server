@@ -9,6 +9,8 @@ import { carQuerySchema } from "./car.validation";
 export const carRoutes = Router();
 
 carRoutes.get("/", validate({ query: carQuerySchema }), carController.listCars);
+// Before "/:id" so "options" is not read as an id.
+carRoutes.get("/options", carController.listOptions);
 carRoutes.get(
   "/:id",
   validate({ params: idParamsSchema }),

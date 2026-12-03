@@ -14,6 +14,11 @@ export const CAR_CATEGORIES = [
   "ELECTRIC",
 ] as const;
 
+// Same values as the Transmission / FuelType / CarStatus enums in prisma/enums/common.prisma.
+export const TRANSMISSIONS = ["AUTOMATIC", "MANUAL"] as const;
+export const FUEL_TYPES = ["PETROL", "DIESEL", "HYBRID", "ELECTRIC"] as const;
+export const CAR_STATUSES = ["AVAILABLE", "MAINTENANCE", "RETIRED"] as const;
+
 const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 
 export const carQuerySchema = paginationSchema
@@ -21,7 +26,7 @@ export const carQuerySchema = paginationSchema
     country: countryCodeSchema.optional(),
     locationId: z.uuid().optional(),
     category: z.enum(CAR_CATEGORIES).optional(),
-    transmission: z.enum(["AUTOMATIC", "MANUAL"]).optional(),
+    transmission: z.enum(TRANSMISSIONS).optional(),
     minSeats: z.coerce.number().int().min(1).max(20).optional(),
     // Both given: hide cars already booked in that window.
     pickupAt: instant.optional(),

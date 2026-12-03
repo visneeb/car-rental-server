@@ -24,18 +24,23 @@ type AdminBookingRow = NonNullable<
 >;
 
 // The customer view plus back-office fields.
-const toAdminSummary = (b: BookingRow) => ({
-  ...toBookingDto(b),
-  customer: {
-    id: b.userId,
-    name: b.customerName,
-    email: b.customerEmail,
-    phone: b.customerPhone,
-  },
-  adminNote: b.adminNote,
-  reviewedAt: b.reviewedAt,
-  updatedAt: b.updatedAt,
-});
+const toAdminSummary = (b: BookingRow) => {
+  const dto = toBookingDto(b);
+  return {
+    ...dto,
+    // Staff need to know which physical car; several share a model.
+    car: { ...dto.car, licensePlate: b.car!.licensePlate },
+    customer: {
+      id: b.userId,
+      name: b.customerName,
+      email: b.customerEmail,
+      phone: b.customerPhone,
+    },
+    adminNote: b.adminNote,
+    reviewedAt: b.reviewedAt,
+    updatedAt: b.updatedAt,
+  };
+};
 
 const toAdminDetail = ({
   reviewedBy,

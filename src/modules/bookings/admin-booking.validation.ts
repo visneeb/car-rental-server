@@ -8,6 +8,7 @@ export const adminBookingQuerySchema = paginationSchema
   .extend({
     status: z.enum(BOOKING_STATUSES).optional(),
     locationId: z.uuid().optional(), // pick-up branch
+    userId: z.uuid().optional(), // the customer
     // Pick-up time window, e.g. "today's pick-ups".
     from: instant.optional(),
     to: instant.optional(),

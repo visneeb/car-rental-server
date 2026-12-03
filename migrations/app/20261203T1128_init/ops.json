@@ -438,50 +438,148 @@
     ]
   },
   {
-    "id": "table.car_images",
-    "label": "Create table \"car_images\"",
-    "summary": "Creates table \"car_images\"",
+    "id": "table.car_model_images",
+    "label": "Create table \"car_model_images\"",
+    "summary": "Creates table \"car_model_images\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
         "schema": "public",
         "objectType": "table",
-        "name": "car_images"
+        "name": "car_model_images"
       }
     },
     "precheck": [
       {
-        "description": "ensure table \"car_images\" does not exist",
+        "description": "ensure table \"car_model_images\" does not exist",
         "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
         "params": [
-          "\"public\".\"car_images\""
+          "\"public\".\"car_model_images\""
         ],
         "expectation": {
           "expects": "absent",
-          "object": "table \"car_images\""
+          "object": "table \"car_model_images\""
         }
       }
     ],
     "execute": [
       {
-        "description": "create table \"car_images\"",
-        "sql": "CREATE TABLE \"public\".\"car_images\" (\n  \"altText\" character varying(200),\n  \"carId\" uuid NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"isPrimary\" bool DEFAULT false NOT NULL,\n  \"sortOrder\" int2 DEFAULT 0 NOT NULL,\n  \"url\" character varying(500) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "description": "create table \"car_model_images\"",
+        "sql": "CREATE TABLE \"public\".\"car_model_images\" (\n  \"altText\" character varying(200),\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"isPrimary\" bool DEFAULT false NOT NULL,\n  \"modelId\" uuid NOT NULL,\n  \"sortOrder\" int2 DEFAULT 0 NOT NULL,\n  \"url\" character varying(500) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
         "params": []
       }
     ],
     "postcheck": [
       {
-        "description": "verify table \"car_images\" exists",
+        "description": "verify table \"car_model_images\" exists",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
         "params": [
-          "\"public\".\"car_images\"",
+          "\"public\".\"car_model_images\"",
           "r",
           "p"
         ],
         "expectation": {
           "expects": "present",
-          "object": "table \"car_images\""
+          "object": "table \"car_model_images\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.car_model_rates",
+    "label": "Create table \"car_model_rates\"",
+    "summary": "Creates table \"car_model_rates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "car_model_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"car_model_rates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"car_model_rates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"car_model_rates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"car_model_rates\"",
+        "sql": "CREATE TABLE \"public\".\"car_model_rates\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" uuid,\n  \"currencyCode\" character(3) NOT NULL,\n  \"dailyRate\" numeric(12,2) NOT NULL,\n  \"effectiveFrom\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"effectiveTo\" timestamptz(3),\n  \"hourlyRate\" numeric(12,2) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"modelId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"car_model_rates\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"car_model_rates\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"car_model_rates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.car_models",
+    "label": "Create table \"car_models\"",
+    "summary": "Creates table \"car_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "car_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"car_models\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"car_models\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"car_models\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"car_models\"",
+        "sql": "CREATE TABLE \"public\".\"car_models\" (\n  \"brand\" character varying(50) NOT NULL,\n  \"category\" \"CarCategory\" NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"doors\" int2 NOT NULL,\n  \"features\" text[] DEFAULT '{}',\n  \"fuelType\" \"FuelType\" NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"luggageCapacity\" int2 DEFAULT 0 NOT NULL,\n  \"model\" character varying(80) NOT NULL,\n  \"seats\" int2 NOT NULL,\n  \"transmission\" \"Transmission\" NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"year\" int2 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"car_models\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"car_models\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"car_models\""
         }
       }
     ]
@@ -536,55 +634,6 @@
     ]
   },
   {
-    "id": "table.car_rates",
-    "label": "Create table \"car_rates\"",
-    "summary": "Creates table \"car_rates\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "table",
-        "name": "car_rates"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure table \"car_rates\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"car_rates\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "table \"car_rates\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create table \"car_rates\"",
-        "sql": "CREATE TABLE \"public\".\"car_rates\" (\n  \"carId\" uuid NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" uuid,\n  \"currencyCode\" character(3) NOT NULL,\n  \"dailyRate\" numeric(12,2) NOT NULL,\n  \"effectiveFrom\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"effectiveTo\" timestamptz(3),\n  \"hourlyRate\" numeric(12,2) NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify table \"car_rates\" exists",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
-        "params": [
-          "\"public\".\"car_rates\"",
-          "r",
-          "p"
-        ],
-        "expectation": {
-          "expects": "present",
-          "object": "table \"car_rates\""
-        }
-      }
-    ]
-  },
-  {
     "id": "table.cars",
     "label": "Create table \"cars\"",
     "summary": "Creates table \"cars\"",
@@ -613,7 +662,7 @@
     "execute": [
       {
         "description": "create table \"cars\"",
-        "sql": "CREATE TABLE \"public\".\"cars\" (\n  \"brand\" character varying(50) NOT NULL,\n  \"category\" \"CarCategory\" NOT NULL,\n  \"color\" character varying(30),\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"deletedAt\" timestamptz(3),\n  \"description\" text,\n  \"doors\" int2 NOT NULL,\n  \"features\" text[] DEFAULT '{}',\n  \"fuelType\" \"FuelType\" NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"licensePlate\" character varying(20) NOT NULL,\n  \"locationId\" uuid NOT NULL,\n  \"luggageCapacity\" int2 DEFAULT 0 NOT NULL,\n  \"mileageKm\" int4,\n  \"model\" character varying(80) NOT NULL,\n  \"seats\" int2 NOT NULL,\n  \"status\" \"CarStatus\" DEFAULT 'AVAILABLE'::\"CarStatus\" NOT NULL,\n  \"transmission\" \"Transmission\" NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"year\" int2 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "sql": "CREATE TABLE \"public\".\"cars\" (\n  \"color\" character varying(30),\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"deletedAt\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"licensePlate\" character varying(20) NOT NULL,\n  \"locationId\" uuid NOT NULL,\n  \"mileageKm\" int4,\n  \"modelId\" uuid NOT NULL,\n  \"status\" \"CarStatus\" DEFAULT 'AVAILABLE'::\"CarStatus\" NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
         "params": []
       }
     ],
@@ -1651,49 +1700,193 @@
     ]
   },
   {
-    "id": "index.car_images.car_images_carId_sortOrder_idx",
-    "label": "Create index \"car_images_carId_sortOrder_idx\" on \"car_images\"",
+    "id": "index.car_model_images.car_model_images_modelId_sortOrder_idx",
+    "label": "Create index \"car_model_images_modelId_sortOrder_idx\" on \"car_model_images\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
         "schema": "public",
         "objectType": "index",
-        "name": "car_images_carId_sortOrder_idx",
-        "table": "car_images"
+        "name": "car_model_images_modelId_sortOrder_idx",
+        "table": "car_model_images"
       }
     },
     "precheck": [
       {
-        "description": "ensure index \"car_images_carId_sortOrder_idx\" does not exist",
+        "description": "ensure index \"car_model_images_modelId_sortOrder_idx\" does not exist",
         "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
         "params": [
-          "\"public\".\"car_images_carId_sortOrder_idx\""
+          "\"public\".\"car_model_images_modelId_sortOrder_idx\""
         ],
         "expectation": {
           "expects": "absent",
-          "object": "index \"car_images_carId_sortOrder_idx\""
+          "object": "index \"car_model_images_modelId_sortOrder_idx\""
         }
       }
     ],
     "execute": [
       {
-        "description": "create index \"car_images_carId_sortOrder_idx\"",
-        "sql": "CREATE INDEX \"car_images_carId_sortOrder_idx\" ON \"public\".\"car_images\" (\"carId\", \"sortOrder\")",
+        "description": "create index \"car_model_images_modelId_sortOrder_idx\"",
+        "sql": "CREATE INDEX \"car_model_images_modelId_sortOrder_idx\" ON \"public\".\"car_model_images\" (\"modelId\", \"sortOrder\")",
         "params": []
       }
     ],
     "postcheck": [
       {
-        "description": "verify index \"car_images_carId_sortOrder_idx\" exists on \"car_images\" with the planned definition",
+        "description": "verify index \"car_model_images_modelId_sortOrder_idx\" exists on \"car_model_images\" with the planned definition",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
         "params": [
-          "\"public\".\"car_images_carId_sortOrder_idx\"",
+          "\"public\".\"car_model_images_modelId_sortOrder_idx\"",
           "i",
           "I",
-          "\"public\".\"car_images\"",
+          "\"public\".\"car_model_images\"",
           "btree",
-          "[\"carId\",\"sortOrder\"]"
+          "[\"modelId\",\"sortOrder\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.car_model_rates.car_model_rates_modelId_currencyCode_effectiveFrom_idx",
+    "label": "Create index \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\" on \"car_model_rates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "car_model_rates_modelId_currencyCode_effectiveFrom_idx",
+        "table": "car_model_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"car_model_rates_modelId_currencyCode_effectiveFrom_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\"",
+        "sql": "CREATE INDEX \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\" ON \"public\".\"car_model_rates\" (\"modelId\", \"currencyCode\", \"effectiveFrom\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"car_model_rates_modelId_currencyCode_effectiveFrom_idx\" exists on \"car_model_rates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"car_model_rates_modelId_currencyCode_effectiveFrom_idx\"",
+          "i",
+          "I",
+          "\"public\".\"car_model_rates\"",
+          "btree",
+          "[\"modelId\",\"currencyCode\",\"effectiveFrom\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.car_models.car_models_brand_model_year_key",
+    "label": "Create index \"car_models_brand_model_year_key\" on \"car_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "car_models_brand_model_year_key",
+        "table": "car_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"car_models_brand_model_year_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"car_models_brand_model_year_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"car_models_brand_model_year_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"car_models_brand_model_year_key\"",
+        "sql": "CREATE UNIQUE INDEX \"car_models_brand_model_year_key\" ON \"public\".\"car_models\" (\"brand\", \"model\", \"year\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"car_models_brand_model_year_key\" exists on \"car_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"car_models_brand_model_year_key\"",
+          "i",
+          "I",
+          "\"public\".\"car_models\"",
+          "btree",
+          "[\"brand\",\"model\",\"year\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.car_models.car_models_category_idx",
+    "label": "Create index \"car_models_category_idx\" on \"car_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "car_models_category_idx",
+        "table": "car_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"car_models_category_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"car_models_category_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"car_models_category_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"car_models_category_idx\"",
+        "sql": "CREATE INDEX \"car_models_category_idx\" ON \"public\".\"car_models\" (\"category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"car_models_category_idx\" exists on \"car_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"car_models_category_idx\"",
+          "i",
+          "I",
+          "\"public\".\"car_models\"",
+          "btree",
+          "[\"category\"]"
         ]
       }
     ]
@@ -1790,102 +1983,6 @@
           "\"public\".\"car_options\"",
           "btree",
           "[\"optionId\"]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.car_rates.car_rates_carId_effectiveFrom_idx",
-    "label": "Create index \"car_rates_carId_effectiveFrom_idx\" on \"car_rates\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "car_rates_carId_effectiveFrom_idx",
-        "table": "car_rates"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"car_rates_carId_effectiveFrom_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"car_rates_carId_effectiveFrom_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"car_rates_carId_effectiveFrom_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"car_rates_carId_effectiveFrom_idx\"",
-        "sql": "CREATE INDEX \"car_rates_carId_effectiveFrom_idx\" ON \"public\".\"car_rates\" (\"carId\", \"effectiveFrom\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"car_rates_carId_effectiveFrom_idx\" exists on \"car_rates\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"car_rates_carId_effectiveFrom_idx\"",
-          "i",
-          "I",
-          "\"public\".\"car_rates\"",
-          "btree",
-          "[\"carId\",\"effectiveFrom\"]"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "index.cars.cars_category_idx",
-    "label": "Create index \"cars_category_idx\" on \"cars\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "index",
-        "name": "cars_category_idx",
-        "table": "cars"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure index \"cars_category_idx\" does not exist",
-        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
-        "params": [
-          "\"public\".\"cars_category_idx\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "index \"cars_category_idx\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create index \"cars_category_idx\"",
-        "sql": "CREATE INDEX \"cars_category_idx\" ON \"public\".\"cars\" (\"category\")",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify index \"cars_category_idx\" exists on \"cars\" with the planned definition",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
-        "params": [
-          "\"public\".\"cars_category_idx\"",
-          "i",
-          "I",
-          "\"public\".\"cars\"",
-          "btree",
-          "[\"category\"]"
         ]
       }
     ]
@@ -2030,6 +2127,54 @@
           "\"public\".\"cars\"",
           "btree",
           "[\"locationId\",\"status\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.cars.cars_modelId_idx",
+    "label": "Create index \"cars_modelId_idx\" on \"cars\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "cars_modelId_idx",
+        "table": "cars"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"cars_modelId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"cars_modelId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"cars_modelId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"cars_modelId_idx\"",
+        "sql": "CREATE INDEX \"cars_modelId_idx\" ON \"public\".\"cars\" (\"modelId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"cars_modelId_idx\" exists on \"cars\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"cars_modelId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"cars\"",
+          "btree",
+          "[\"modelId\"]"
         ]
       }
     ]
@@ -3135,52 +3280,156 @@
     ]
   },
   {
-    "id": "foreignKey.car_images.car_images_carId_fkey",
-    "label": "Add foreign key \"car_images_carId_fkey\" on \"car_images\"",
+    "id": "foreignKey.car_model_images.car_model_images_modelId_fkey",
+    "label": "Add foreign key \"car_model_images_modelId_fkey\" on \"car_model_images\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
         "schema": "public",
         "objectType": "foreignKey",
-        "name": "car_images_carId_fkey",
-        "table": "car_images"
+        "name": "car_model_images_modelId_fkey",
+        "table": "car_model_images"
       }
     },
     "precheck": [
       {
-        "description": "ensure FK \"car_images_carId_fkey\" does not exist",
+        "description": "ensure FK \"car_model_images_modelId_fkey\" does not exist",
         "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
         "params": [
-          "car_images_carId_fkey",
+          "car_model_images_modelId_fkey",
           "public",
-          "\"public\".\"car_images\""
+          "\"public\".\"car_model_images\""
         ],
         "expectation": {
           "expects": "absent",
-          "object": "FK \"car_images_carId_fkey\" on \"car_images\""
+          "object": "FK \"car_model_images_modelId_fkey\" on \"car_model_images\""
         }
       }
     ],
     "execute": [
       {
-        "description": "add FK \"car_images_carId_fkey\"",
-        "sql": "ALTER TABLE \"public\".\"car_images\"\nADD CONSTRAINT \"car_images_carId_fkey\"\nFOREIGN KEY (\"carId\")\nREFERENCES \"public\".\"cars\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+        "description": "add FK \"car_model_images_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"car_model_images\"\nADD CONSTRAINT \"car_model_images_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"car_models\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
       }
     ],
     "postcheck": [
       {
-        "description": "verify FK \"car_images_carId_fkey\" exists with the planned columns, referenced table and actions",
+        "description": "verify FK \"car_model_images_modelId_fkey\" exists with the planned columns, referenced table and actions",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
         "params": [
-          "car_images_carId_fkey",
+          "car_model_images_modelId_fkey",
           "public",
-          "\"public\".\"car_images\"",
+          "\"public\".\"car_model_images\"",
           "f",
-          "[\"carId\"]",
-          "\"public\".\"cars\"",
+          "[\"modelId\"]",
+          "\"public\".\"car_models\"",
           "[\"id\"]",
           "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.car_model_rates.car_model_rates_modelId_fkey",
+    "label": "Add foreign key \"car_model_rates_modelId_fkey\" on \"car_model_rates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "car_model_rates_modelId_fkey",
+        "table": "car_model_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"car_model_rates_modelId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "car_model_rates_modelId_fkey",
+          "public",
+          "\"public\".\"car_model_rates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"car_model_rates_modelId_fkey\" on \"car_model_rates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"car_model_rates_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"car_model_rates\"\nADD CONSTRAINT \"car_model_rates_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"car_models\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"car_model_rates_modelId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "car_model_rates_modelId_fkey",
+          "public",
+          "\"public\".\"car_model_rates\"",
+          "f",
+          "[\"modelId\"]",
+          "\"public\".\"car_models\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.car_model_rates.car_model_rates_createdById_fkey",
+    "label": "Add foreign key \"car_model_rates_createdById_fkey\" on \"car_model_rates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "car_model_rates_createdById_fkey",
+        "table": "car_model_rates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"car_model_rates_createdById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "car_model_rates_createdById_fkey",
+          "public",
+          "\"public\".\"car_model_rates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"car_model_rates_createdById_fkey\" on \"car_model_rates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"car_model_rates_createdById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"car_model_rates\"\nADD CONSTRAINT \"car_model_rates_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"car_model_rates_createdById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "car_model_rates_createdById_fkey",
+          "public",
+          "\"public\".\"car_model_rates\"",
+          "f",
+          "[\"createdById\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "n",
           "c"
         ]
       }
@@ -3291,104 +3540,52 @@
     ]
   },
   {
-    "id": "foreignKey.car_rates.car_rates_carId_fkey",
-    "label": "Add foreign key \"car_rates_carId_fkey\" on \"car_rates\"",
+    "id": "foreignKey.cars.cars_modelId_fkey",
+    "label": "Add foreign key \"cars_modelId_fkey\" on \"cars\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
         "schema": "public",
         "objectType": "foreignKey",
-        "name": "car_rates_carId_fkey",
-        "table": "car_rates"
+        "name": "cars_modelId_fkey",
+        "table": "cars"
       }
     },
     "precheck": [
       {
-        "description": "ensure FK \"car_rates_carId_fkey\" does not exist",
+        "description": "ensure FK \"cars_modelId_fkey\" does not exist",
         "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
         "params": [
-          "car_rates_carId_fkey",
+          "cars_modelId_fkey",
           "public",
-          "\"public\".\"car_rates\""
+          "\"public\".\"cars\""
         ],
         "expectation": {
           "expects": "absent",
-          "object": "FK \"car_rates_carId_fkey\" on \"car_rates\""
+          "object": "FK \"cars_modelId_fkey\" on \"cars\""
         }
       }
     ],
     "execute": [
       {
-        "description": "add FK \"car_rates_carId_fkey\"",
-        "sql": "ALTER TABLE \"public\".\"car_rates\"\nADD CONSTRAINT \"car_rates_carId_fkey\"\nFOREIGN KEY (\"carId\")\nREFERENCES \"public\".\"cars\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+        "description": "add FK \"cars_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"cars\"\nADD CONSTRAINT \"cars_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"car_models\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
       }
     ],
     "postcheck": [
       {
-        "description": "verify FK \"car_rates_carId_fkey\" exists with the planned columns, referenced table and actions",
+        "description": "verify FK \"cars_modelId_fkey\" exists with the planned columns, referenced table and actions",
         "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
         "params": [
-          "car_rates_carId_fkey",
+          "cars_modelId_fkey",
           "public",
-          "\"public\".\"car_rates\"",
-          "f",
-          "[\"carId\"]",
           "\"public\".\"cars\"",
-          "[\"id\"]",
-          "c",
-          "c"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "foreignKey.car_rates.car_rates_createdById_fkey",
-    "label": "Add foreign key \"car_rates_createdById_fkey\" on \"car_rates\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "foreignKey",
-        "name": "car_rates_createdById_fkey",
-        "table": "car_rates"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure FK \"car_rates_createdById_fkey\" does not exist",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
-        "params": [
-          "car_rates_createdById_fkey",
-          "public",
-          "\"public\".\"car_rates\""
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "FK \"car_rates_createdById_fkey\" on \"car_rates\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "add FK \"car_rates_createdById_fkey\"",
-        "sql": "ALTER TABLE \"public\".\"car_rates\"\nADD CONSTRAINT \"car_rates_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify FK \"car_rates_createdById_fkey\" exists with the planned columns, referenced table and actions",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
-        "params": [
-          "car_rates_createdById_fkey",
-          "public",
-          "\"public\".\"car_rates\"",
           "f",
-          "[\"createdById\"]",
-          "\"public\".\"users\"",
+          "[\"modelId\"]",
+          "\"public\".\"car_models\"",
           "[\"id\"]",
-          "n",
+          "r",
           "c"
         ]
       }
@@ -3857,7 +4054,7 @@
       "id": "postgres",
       "details": {
         "schema": "public",
-        "objectType": "constraint",
+        "objectType": "unique",
         "name": "bookings_no_overlap",
         "table": "bookings"
       }

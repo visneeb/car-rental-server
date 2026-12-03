@@ -16,7 +16,6 @@ import type {
   QuoteInput,
 } from "./booking.validation";
 
-
 /* Prices a rental and checks the car is free. Reads only, so it serves both quotes and bookings. */
 async function priceRental(t: Orm, carId: string, input: QuoteInput) {
   const { pickupAt, returnAt } = input;
@@ -56,7 +55,10 @@ async function priceRental(t: Orm, carId: string, input: QuoteInput) {
   }
 
   // The rate in effect at pick-up, so scheduled price changes apply to future rentals.
-  const rate = await t.CarRate.where({ carId })
+  const rate = await t.CarModelRate.where({
+    modelId: car.modelId,
+    currencyCode: location.country.currencyCode,
+  })
     .where((r) =>
       and(
         r.effectiveFrom.lte(pickupAt),
@@ -230,7 +232,9 @@ export async function createBooking(userId: string, input: CreateBookingInput) {
 
 export const withDetails = (t: Orm) =>
   t.Booking.include("car", (c) =>
-    c.include("images", (i) => i.where({ isPrimary: true }).limit(1)),
+    c.include("carModel", (m) =>
+      m.include("images", (i) => i.where({ isPrimary: true }).limit(1)),
+    ),
   )
     .include("pickupLocation")
     .include("returnLocation")
@@ -248,9 +252,9 @@ export const toBookingDto = ({ car, ...b }: BookingRow) => ({
   // carId is a required FK with ON DELETE RESTRICT (cars are soft-deleted), so it is always loaded.
   car: {
     id: car!.id,
-    brand: car!.brand,
-    model: car!.model,
-    imageUrl: car!.images[0]?.url ?? null,
+    brand: car!.carModel!.brand,
+    model: car!.carModel!.model,
+    imageUrl: car!.carModel!.images[0]?.url ?? null,
   },
   pickupLocation: branch(b.pickupLocation),
   returnLocation: branch(b.returnLocation),

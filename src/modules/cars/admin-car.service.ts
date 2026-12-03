@@ -5,69 +5,18 @@ import { pageMeta } from "../../utils/schemas";
 import { ApiError, isUniqueViolation } from "../../utils/api-error";
 import { audit, type Actor } from "../audit/audit.service";
 import { BLOCKING_STATUSES } from "../bookings/booking.types";
-import { fromCents, toCents } from "../pricing/pricing.service";
 import type {
   AdminCarQuery,
   CarStatusInput,
   CreateCarInput,
   UpdateCarInput,
 } from "./admin-car.validation";
-
-export async function createCar(actor: Actor, input: CreateCarInput) {
-  const { imageUrl, hourlyRate, dailyRate, ...car } = input;
-  return db
-    .transaction(async (tx) => {
-      const t = tx.orm.public;
-      const location = await t.Location.where({
-        id: car.locationId,
-        isActive: true,
-      })
-        .include("country")
-        .first();
-      if (!location)
-        throw ApiError.notFound("Location not found", "LOCATION_NOT_FOUND");
-
-      const row = await t.Car.create({
-        ...car,
-        luggageCapacity: car.luggageCapacity ?? 0,
-        features: car.features ?? [],
-        color: car.color ?? null,
-        mileageKm: car.mileageKm ?? null,
-        description: car.description ?? null,
-      });
-      if (imageUrl)
-        await t.CarImage.create({
-          carId: row.id,
-          url: imageUrl,
-          altText: `${car.brand} ${car.model}`,
-          sortOrder: 0,
-          isPrimary: true,
-        });
-      // The rate uses the location's country currency, so the client never picks one.
-      await t.CarRate.create({
-        carId: row.id,
-        currencyCode: location.country.currencyCode,
-        hourlyRate: fromCents(toCents(hourlyRate)),
-        dailyRate: fromCents(toCents(dailyRate)),
-        createdById: actor.id,
-      });
-      await audit(t, actor, {
-        action: "CREATE",
-        entityType: "Car",
-        entityId: row.id,
-        after: {
-          brand: car.brand,
-          model: car.model,
-          licensePlate: car.licensePlate,
-          locationId: car.locationId,
-        },
-      });
-      return { id: row.id };
-    })
-    .catch((err: unknown) => {
-      throw plateTaken(err);
-    });
-}
+import {
+  byName,
+  currentRate,
+  modelNotFound,
+  primaryImage,
+} from "./car-model.service";
 
 const notFound = () => ApiError.notFound("Car not found", "CAR_NOT_FOUND");
 const plateTaken = (err: unknown) =>
@@ -78,31 +27,95 @@ const plateTaken = (err: unknown) =>
       )
     : err;
 
-// The rate that is in force now: the open-ended one.
-const currentRate = (t: Orm, carId: string) =>
-  t.CarRate.where({ carId })
-    .where((r) => r.effectiveTo.isNull())
-    .orderBy((r) => r.effectiveFrom.desc())
+// A car can only sit at a branch whose currency its model is priced in, so every car is rentable.
+async function requirePriced(t: Orm, modelId: string, locationId: string) {
+  const location = await t.Location.where({ id: locationId, isActive: true })
+    .include("country")
     .first();
+  if (!location)
+    throw ApiError.notFound("Location not found", "LOCATION_NOT_FOUND");
+  if (!(await t.CarModel.where({ id: modelId }).first())) throw modelNotFound();
+  const { currencyCode } = location.country;
+  if (!(await currentRate(t, modelId, currencyCode)))
+    throw ApiError.conflict(
+      `This model has no price in ${currencyCode} yet`,
+      "CAR_MODEL_NOT_PRICED",
+    );
+}
 
-export async function getCar(id: string) {
-  const t = db.orm.public;
-  const car = await t.Car.where({ id })
-    .where((c) => c.deletedAt.isNull())
-    .include("images", (i) => i.orderBy((x) => x.sortOrder.asc()))
-    .first();
-  if (!car) throw notFound();
-  const rate = await currentRate(t, id);
-  const { images, ...fields } = car;
+export async function createCar(actor: Actor, input: CreateCarInput) {
+  return db
+    .transaction(async (tx) => {
+      const t = tx.orm.public;
+      await requirePriced(t, input.modelId, input.locationId);
+      const row = await t.Car.create({
+        ...input,
+        color: input.color ?? null,
+        mileageKm: input.mileageKm ?? null,
+      });
+      await audit(t, actor, {
+        action: "CREATE",
+        entityType: "Car",
+        entityId: row.id,
+        after: {
+          modelId: input.modelId,
+          licensePlate: input.licensePlate,
+          locationId: input.locationId,
+        },
+      });
+      return { id: row.id };
+    })
+    .catch((err: unknown) => {
+      throw plateTaken(err);
+    });
+}
+
+const withModel = (t: Orm) =>
+  t.Car.include("location", (l) => l.include("country")).include(
+    "carModel",
+    (m) =>
+      m
+        .include("images", (i) => i.orderBy((x) => x.sortOrder.asc()))
+        .include("rates", (r) => r.where((x) => x.effectiveTo.isNull())),
+  );
+
+type CarRow = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof withModel>["first"]>>
+>;
+
+// A car and its model's shared fields as one flat object.
+function toAdminCar({ location, carModel, ...car }: CarRow) {
+  const { id, createdAt, updatedAt, images, rates, ...shared } = carModel!;
+  const rate = rates.find(
+    (r) => r.currencyCode === location!.country.currencyCode,
+  );
   return {
-    ...fields,
-    imageUrl: (images.find((i) => i.isPrimary) ?? images[0])?.url ?? null,
-    rate: rate && {
-      currencyCode: rate.currencyCode,
-      hourlyRate: String(rate.hourlyRate),
-      dailyRate: String(rate.dailyRate),
+    ...shared,
+    ...car,
+    imageUrl: primaryImage(images),
+    rate: rate
+      ? {
+          currencyCode: rate.currencyCode,
+          hourlyRate: String(rate.hourlyRate),
+          dailyRate: String(rate.dailyRate),
+        }
+      : null,
+    location: {
+      id: location!.id,
+      code: location!.code,
+      name: location!.name,
+      city: location!.city,
     },
   };
+}
+
+export async function getCar(id: string) {
+  const car = await withModel(db.orm.public)
+    .where({ id })
+    .where((c) => c.deletedAt.isNull())
+    .first();
+  if (!car) throw notFound();
+  return toAdminCar(car);
 }
 
 export async function updateCar(
@@ -110,10 +123,9 @@ export async function updateCar(
   id: string,
   input: UpdateCarInput,
 ) {
-  const { imageUrl, hourlyRate, dailyRate, ...changes } = input;
   // undefined means "unchanged"; null (clearing a field) is kept.
   const fields = Object.fromEntries(
-    Object.entries(changes).filter(([, v]) => v !== undefined),
+    Object.entries(input).filter(([, v]) => v !== undefined),
   );
 
   return db
@@ -124,59 +136,14 @@ export async function updateCar(
         .first();
       if (!car) throw notFound();
 
-      const location = await t.Location.where({
-        id: changes.locationId ?? car.locationId,
-        isActive: true,
-      })
-        .include("country")
-        .first();
-      if (!location)
-        throw ApiError.notFound("Location not found", "LOCATION_NOT_FOUND");
-
+      if (input.modelId || input.locationId)
+        await requirePriced(
+          t,
+          input.modelId ?? car.modelId,
+          input.locationId ?? car.locationId,
+        );
       if (Object.keys(fields).length > 0)
         await t.Car.where({ id }).update(fields);
-
-      if (imageUrl) {
-        const primary = await t.CarImage.where({
-          carId: id,
-          isPrimary: true,
-        }).first();
-        if (primary)
-          await t.CarImage.where({ id: primary.id }).update({ url: imageUrl });
-        else
-          await t.CarImage.create({
-            carId: id,
-            url: imageUrl,
-            altText: `${changes.brand ?? car.brand} ${changes.model ?? car.model}`,
-            sortOrder: 0,
-            isPrimary: true,
-          });
-      }
-
-      // Rates are never edited in place (bookings were priced from them): a change closes
-      // the current rate and opens a new one from the same instant.
-      const rate = await currentRate(t, id);
-      const hourly = fromCents(toCents(hourlyRate ?? String(rate?.hourlyRate)));
-      const daily = fromCents(toCents(dailyRate ?? String(rate?.dailyRate)));
-      const currency = location.country.currencyCode;
-      const rateChanged =
-        !rate ||
-        hourly !== fromCents(toCents(String(rate.hourlyRate))) ||
-        daily !== fromCents(toCents(String(rate.dailyRate))) ||
-        currency !== rate.currencyCode;
-      if (rateChanged && (hourlyRate || dailyRate || rate)) {
-        const now = new Date();
-        if (rate)
-          await t.CarRate.where({ id: rate.id }).update({ effectiveTo: now });
-        await t.CarRate.create({
-          carId: id,
-          currencyCode: currency,
-          hourlyRate: hourly,
-          dailyRate: daily,
-          effectiveFrom: now,
-          createdById: actor.id,
-        });
-      }
 
       const keys = Object.keys(fields) as (keyof typeof car)[];
       await audit(t, actor, {
@@ -241,66 +208,40 @@ export async function deleteCar(actor: Actor, id: string) {
       action: "DELETE",
       entityType: "Car",
       entityId: id,
-      before: {
-        brand: car.brand,
-        model: car.model,
-        licensePlate: car.licensePlate,
-      },
+      before: { modelId: car.modelId, licensePlate: car.licensePlate },
     });
   });
 }
 
 export async function listCars(q: AdminCarQuery) {
-  let query = db.orm.public.Car.where({});
+  let query = withModel(db.orm.public);
   if (!q.includeDeleted) query = query.where((c) => c.deletedAt.isNull());
   if (q.status) query = query.where({ status: q.status });
-  if (q.category) query = query.where({ category: q.category });
+  if (q.category)
+    query = query.where((c) =>
+      c.carModel.some((m) => m.category.eq(q.category!)),
+    );
   if (q.locationId) query = query.where({ locationId: q.locationId });
   if (q.q) {
     const pattern = likeContains(q.q);
     query = query.where((c) =>
       or(
-        c.brand.ilike(pattern),
-        c.model.ilike(pattern),
         c.licensePlate.ilike(pattern),
+        c.carModel.some((m) =>
+          or(m.brand.ilike(pattern), m.model.ilike(pattern)),
+        ),
       ),
     );
   }
 
-  const [rows, { total }] = await Promise.all([
-    query
-      .include("location")
-      .include("images", (i) => i.orderBy((x) => x.sortOrder.asc()))
-      .orderBy([(c) => c.brand.asc(), (c) => c.model.asc(), (c) => c.id.asc()])
-      .limit(q.pageSize)
-      .offset((q.page - 1) * q.pageSize)
-      .all(),
-    query.aggregate((a) => ({ total: a.count() })),
-  ]);
-
-  const data = rows.map(({ location, images, ...c }) => ({
-    id: c.id,
-    brand: c.brand,
-    model: c.model,
-    year: c.year,
-    category: c.category,
-    transmission: c.transmission,
-    fuelType: c.fuelType,
-    seats: c.seats,
-    color: c.color,
-    licensePlate: c.licensePlate,
-    mileageKm: c.mileageKm,
-    status: c.status,
-    deletedAt: c.deletedAt,
-    imageUrl: (images.find((i) => i.isPrimary) ?? images[0])?.url ?? null,
-    location: location && {
-      id: location.id,
-      code: location.code,
-      name: location.name,
-      city: location.city,
-    },
-    createdAt: c.createdAt,
-    updatedAt: c.updatedAt,
-  }));
-  return { data, meta: pageMeta(q, total) };
+  // shortcut: sorted and paged in memory because brand lives on the related model;
+  // move to SQL when the fleet reaches thousands of cars.
+  const rows = (await query.all())
+    .map(toAdminCar)
+    .sort((a, b) => byName(a, b) || a.id.localeCompare(b.id));
+  const start = (q.page - 1) * q.pageSize;
+  return {
+    data: rows.slice(start, start + q.pageSize),
+    meta: pageMeta(q, rows.length),
+  };
 }

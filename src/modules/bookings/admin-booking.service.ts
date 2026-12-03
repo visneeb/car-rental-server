@@ -10,7 +10,11 @@ import type {
   AdminStatusInput,
 } from "./admin-booking.validation";
 import { toBookingDto, withDetails, type BookingRow } from "./booking.service";
-import { canTransition, type BookingStatus } from "./booking.types";
+import {
+  canTransition,
+  timingError,
+  type BookingStatus,
+} from "./booking.types";
 
 const withAdminDetails = (t: Orm) =>
   withDetails(t)
@@ -134,11 +138,9 @@ export async function updateStatus(
         `Cannot change a booking from ${from} to ${to}`,
         "INVALID_STATUS_TRANSITION",
       );
-    if (to === "NO_SHOW" && b.pickupAt.getTime() > Date.now())
-      throw ApiError.conflict(
-        "A booking can be marked as no-show only after its pick-up time",
-        "BOOKING_NOT_STARTED",
-      );
+    const tooEarlyOrLate = timingError(to, b.pickupAt);
+    if (tooEarlyOrLate)
+      throw ApiError.conflict(tooEarlyOrLate.message, tooEarlyOrLate.code);
 
     const now = new Date();
     const reason = input.reason ?? null;

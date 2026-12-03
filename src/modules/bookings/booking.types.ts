@@ -24,6 +24,26 @@ const TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
 export const canTransition = (from: BookingStatus, to: BookingStatus) =>
   TRANSITIONS[from].includes(to);
 
+// Changes that are allowed or not depending on whether the pick-up time has passed.
+export function timingError(
+  to: BookingStatus,
+  pickupAt: Date,
+  now = new Date(),
+) {
+  const passed = pickupAt <= now;
+  if (to === "APPROVED" && passed)
+    return {
+      code: "BOOKING_OVERDUE",
+      message: "A booking cannot be approved after its pick-up time",
+    };
+  if (to === "NO_SHOW" && !passed)
+    return {
+      code: "BOOKING_NOT_STARTED",
+      message: "A booking can be marked as no-show only after its pick-up time",
+    };
+  return null;
+}
+
 // Statuses that hold the car, so a new booking may not overlap them.
 export const BLOCKING_STATUSES: BookingStatus[] = [
   "PENDING",

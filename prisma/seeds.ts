@@ -539,6 +539,26 @@ const cars: CarSeed[] = [
   },
 ];
 
+// More units of models above, so the catalog has several cars per model.
+const sameModel = (plate: string, changes: Partial<CarSeed>): CarSeed => ({
+  ...cars.find((c) => c.plate === plate)!,
+  ...changes,
+});
+cars.push(
+  sameModel("1กข 1234", { plate: "1กข 1235", color: "Red", mileageKm: 9000 }),
+  sameModel("1กข 1234", {
+    plate: "1กข 1236",
+    color: "Grey",
+    mileageKm: 21000,
+    status: "MAINTENANCE",
+  }),
+  sameModel("2กค 5678", {
+    plate: "2กค 5679",
+    color: "White",
+    mileageKm: 15000,
+  }),
+);
+
 const customers = [
   {
     email: "somchai@example.com",
@@ -720,9 +740,10 @@ async function wipe(tx: Tx) {
   await t.BookingOption.where((m) => m.id.isNotNull()).deleteAll();
   await t.Booking.where((m) => m.id.isNotNull()).deleteAll();
   await t.CarOption.where((m) => m.id.isNotNull()).deleteAll();
-  await t.CarRate.where((m) => m.id.isNotNull()).deleteAll();
-  await t.CarImage.where((m) => m.id.isNotNull()).deleteAll();
   await t.Car.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModelRate.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModelImage.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModel.where((m) => m.id.isNotNull()).deleteAll();
   await t.RentalOption.where((m) => m.id.isNotNull()).deleteAll();
   await t.Location.where((m) => m.id.isNotNull()).deleteAll();
   await t.Country.where((m) => m.id.isNotNull()).deleteAll();
@@ -762,7 +783,9 @@ async function seed(tx: Tx) {
     hashPassword(CUSTOMER_PASSWORD),
   ]);
 
-  const superAdmin = await t.User.create({ email: "superadmin@carrental.local" });
+  const superAdmin = await t.User.create({
+    email: "superadmin@carrental.local",
+  });
   await t.UserCredential.create({
     userId: superAdmin.id,
     passwordHash: superAdminHash,
@@ -857,60 +880,79 @@ async function seed(tx: Tx) {
     );
   }
 
-  // Cars with images, current rate and offered options
+  // Car models (with images and a price per currency), then the cars and their options
+  type Rate = { hourlyRate: string; dailyRate: string };
   type CarRow = {
     id: string;
     locationCode: string;
-    rate: { hourlyRate: string; dailyRate: string };
+    rate: Rate;
     options: Map<string, { id: string; price: string }>;
   };
   const carRows = new Map<string, CarRow>();
+  const modelIds = new Map<string, string>();
+  const modelRates = new Map<string, Rate>(); // key: model id + currency
   const rateStart = new Date(Date.now() - 365 * 24 * 3600 * 1000); // covers every seeded booking
   for (const c of cars) {
     const loc = locationRows.get(c.location)!;
+    // Cars with the same brand, model and year share one model; the first entry supplies its details.
+    const key = `${c.brand}|${c.model}|${c.year}`;
+    let modelId = modelIds.get(key);
+    if (!modelId) {
+      modelId = (
+        await t.CarModel.create({
+          brand: c.brand,
+          model: c.model,
+          year: c.year,
+          category: c.category,
+          transmission: c.transmission,
+          fuelType: c.fuelType,
+          seats: c.seats,
+          doors: c.doors,
+          luggageCapacity: c.luggage,
+          features: c.features,
+          description: c.description,
+        })
+      ).id;
+      modelIds.set(key, modelId);
+
+      const label = encodeURIComponent(`${c.brand} ${c.model}`);
+      await t.CarModelImage.create({
+        modelId,
+        url: `https://placehold.co/1200x750/png?text=${label}`,
+        altText: `${c.brand} ${c.model} front view`,
+        sortOrder: 0,
+        isPrimary: true,
+      });
+      await t.CarModelImage.create({
+        modelId,
+        url: `https://placehold.co/1200x750/png?text=${label}+Interior`,
+        altText: `${c.brand} ${c.model} interior`,
+        sortOrder: 1,
+        isPrimary: false,
+      });
+    }
+
+    let rate = modelRates.get(modelId + loc.currency);
+    if (!rate) {
+      rate = await t.CarModelRate.create({
+        modelId,
+        currencyCode: loc.currency,
+        hourlyRate: fromCents(toCents(c.hourly)),
+        dailyRate: fromCents(toCents(c.daily)),
+        effectiveFrom: rateStart,
+        createdById: admin.id,
+      });
+      modelRates.set(modelId + loc.currency, rate);
+    }
+
     const car = await t.Car.create({
+      modelId,
       locationId: loc.id,
-      brand: c.brand,
-      model: c.model,
-      year: c.year,
-      category: c.category,
-      transmission: c.transmission,
-      fuelType: c.fuelType,
-      seats: c.seats,
-      doors: c.doors,
-      luggageCapacity: c.luggage,
       color: c.color,
       licensePlate: c.plate,
       mileageKm: c.mileageKm,
-      features: c.features,
-      description: c.description,
       status: c.status ?? "AVAILABLE",
       deletedAt: c.status === "RETIRED" ? new Date() : null,
-    });
-
-    const label = encodeURIComponent(`${c.brand} ${c.model}`);
-    await t.CarImage.create({
-      carId: car.id,
-      url: `https://placehold.co/1200x750/png?text=${label}`,
-      altText: `${c.brand} ${c.model} front view`,
-      sortOrder: 0,
-      isPrimary: true,
-    });
-    await t.CarImage.create({
-      carId: car.id,
-      url: `https://placehold.co/1200x750/png?text=${label}+Interior`,
-      altText: `${c.brand} ${c.model} interior`,
-      sortOrder: 1,
-      isPrimary: false,
-    });
-
-    const rate = await t.CarRate.create({
-      carId: car.id,
-      currencyCode: loc.currency,
-      hourlyRate: fromCents(toCents(c.hourly)),
-      dailyRate: fromCents(toCents(c.daily)),
-      effectiveFrom: rateStart,
-      createdById: admin.id,
     });
 
     const offered = new Map<string, { id: string; price: string }>();
@@ -1043,6 +1085,7 @@ async function seed(tx: Tx) {
     users: customers.length + 2,
     countries: countries.length,
     locations: locations.length,
+    carModels: modelIds.size,
     cars: cars.length,
     options: rentalOptions.length,
     bookings: bookings.length,

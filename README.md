@@ -21,12 +21,12 @@ Other scripts: `npm test` runs the unit tests (no database needed), `npm run typ
 
 ### Seed accounts (development only)
 
-| Role | Email | Password |
-|---|---|---|
-| Super admin | `superadmin@carrental.local` | `SuperAdmin@123` |
-| Admin (all permissions) | `admin@carrental.local` | `Admin@12345` |
-| Customer | `somchai@example.com`, `yuki@example.com`, `emily@example.com`, `liam@example.com` | `Customer@123` |
-| Customer (suspended) | `mark@example.com` | `Customer@123` |
+| Role                    | Email                                                                              | Password         |
+| ----------------------- | ---------------------------------------------------------------------------------- | ---------------- |
+| Super admin             | `superadmin@carrental.local`                                                       | `SuperAdmin@123` |
+| Admin (all permissions) | `admin@carrental.local`                                                            | `Admin@12345`    |
+| Customer                | `somchai@example.com`, `yuki@example.com`, `emily@example.com`, `liam@example.com` | `Customer@123`   |
+| Customer (suspended)    | `mark@example.com`                                                                 | `Customer@123`   |
 
 The seed refuses to run when `NODE_ENV=production`.
 
@@ -73,46 +73,48 @@ Base URL: `/api/v1`.
 
 ### Public
 
-| Method | Path | Description |
-|---|---|---|
-| POST | `/auth/register` | Create a customer account |
-| POST | `/auth/login` | Returns an access token and sets the refresh cookie |
-| POST | `/auth/refresh` | New access token; the refresh token is replaced on every use |
-| POST | `/auth/logout` | Revokes the session |
-| GET | `/countries` | Active countries |
-| GET | `/locations?country=TH` | Active branches |
-| GET | `/cars?country=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
-| GET | `/cars/:id` | Car details, images and add-on options |
-| POST | `/cars/:id/quote` | Price breakdown and availability; stores nothing |
+| Method | Path                                                                               | Description                                                                              |
+| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| POST   | `/auth/register`                                                                   | Create a customer account                                                                |
+| POST   | `/auth/login`                                                                      | Returns an access token and sets the refresh cookie                                      |
+| POST   | `/auth/refresh`                                                                    | New access token; the refresh token is replaced on every use                             |
+| POST   | `/auth/logout`                                                                     | Revokes the session                                                                      |
+| GET    | `/countries`                                                                       | Active countries                                                                         |
+| GET    | `/locations?country=TH`                                                            | Active branches                                                                          |
+| GET    | `/cars?country=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
+| GET    | `/cars/:id`                                                                        | Car details, images and add-on options                                                   |
+| POST   | `/cars/:id/quote`                                                                  | Price breakdown and availability; stores nothing                                         |
 
 ### Logged in
 
-| Method | Path | Description |
-|---|---|---|
-| GET / PATCH | `/users/me` | Your profile |
-| POST | `/bookings` | Book a car; the server calculates the price |
-| GET | `/bookings?status=` | Your bookings |
-| GET | `/bookings/:id` | One of your bookings |
-| PATCH | `/bookings/:id/status` | `{ "status": "CANCELLED", "reason"? }`, allowed before pick-up |
+| Method      | Path                   | Description                                                    |
+| ----------- | ---------------------- | -------------------------------------------------------------- |
+| GET / PATCH | `/users/me`            | Your profile                                                   |
+| POST        | `/bookings`            | Book a car; the server calculates the price                    |
+| GET         | `/bookings?status=`    | Your bookings                                                  |
+| GET         | `/bookings/:id`        | One of your bookings                                           |
+| PATCH       | `/bookings/:id/status` | `{ "status": "CANCELLED", "reason"? }`, allowed before pick-up |
 
 ### Admin
 
-| Method | Path | Permission |
-|---|---|---|
-| GET | `/admin/bookings?status=&locationId=&from=&to=&q=` | `bookings.manage` |
-| GET | `/admin/bookings/:id` | `bookings.manage` (adds the status history) |
-| PATCH | `/admin/bookings/:id` | `bookings.manage` (`{ "adminNote" }`) |
-| PATCH | `/admin/bookings/:id/status` | `bookings.manage` (`{ "status", "reason"? }`) |
-| GET / POST | `/admin/car-models` | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`) |
-| GET | `/admin/car-models/schema` | `cars.manage` |
-| GET / PATCH | `/admin/car-models/:id` | `cars.manage` (`rates` adds or replaces the listed currencies) |
-| GET / POST | `/admin/cars` | `cars.manage` (a car is `modelId`, `locationId`, `licensePlate`, `color`, `mileageKm`) |
-| GET / PATCH / DELETE | `/admin/cars/:id`, PATCH `/admin/cars/:id/status` | `cars.manage` |
-| GET | `/admin/cars/schema`, POST `/admin/cars/images` | `cars.manage` |
-| GET | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view` |
-| GET | `/admin/permissions` | super admin |
-| GET | `/admin/roles` | super admin |
-| PUT | `/admin/roles/:name/permissions` | super admin (`{ "permissions": [...] }`) |
+| Method               | Path                                                       | Permission                                                                                  |
+| -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| GET                  | `/admin/bookings?status=&locationId=&from=&to=&q=`         | `bookings.manage`                                                                           |
+| GET                  | `/admin/bookings/:id`                                      | `bookings.manage` (adds the status history)                                                 |
+| PATCH                | `/admin/bookings/:id`                                      | `bookings.manage` (`{ "adminNote" }`)                                                       |
+| PATCH                | `/admin/bookings/:id/status`                               | `bookings.manage` (`{ "status", "reason"? }`)                                               |
+| GET / POST           | `/admin/car-models`                                        | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`)        |
+| GET                  | `/admin/car-models/schema`                                 | `cars.manage`                                                                               |
+| GET / PATCH          | `/admin/car-models/:id`                                    | `cars.manage` (`rates` adds or replaces the listed currencies)                              |
+| GET / POST           | `/admin/cars`                                              | `cars.manage` (a car is `modelId`, `locationId`, `licensePlate`, `color`, `mileageKm`)      |
+| GET / PATCH / DELETE | `/admin/cars/:id`, PATCH `/admin/cars/:id/status`          | `cars.manage`                                                                               |
+| GET                  | `/admin/cars/schema`, POST `/admin/cars/images`            | `cars.manage`                                                                               |
+| POST                 | `/admin/countries`                                         | `locations.manage` (`code`, `name`, `currencyCode`, `defaultTimezone`)                      |
+| POST                 | `/admin/locations`                                         | `locations.manage` (`countryCode`, `code`, `name`, `city`, `address`, `timezone`, `phone`?) |
+| GET                  | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view`                                                                              |
+| GET                  | `/admin/permissions`                                       | super admin                                                                                 |
+| GET                  | `/admin/roles`                                             | super admin                                                                                 |
+| PUT                  | `/admin/roles/:name/permissions`                           | super admin (`{ "permissions": [...] }`)                                                    |
 
 ## Business rules
 
@@ -174,6 +176,7 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 ## Tests
 
 `npm test` runs unit tests for:
+
 - **Pricing:** day and hour rules, timezones, exact cents.
 - **Status rules:** every pair of statuses.
 - **Request validation:** past dates, over-long rentals, client-sent prices.

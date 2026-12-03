@@ -10,6 +10,8 @@ import {
 } from "./modules/cars/admin-car.routes";
 import { carRoutes } from "./modules/cars/car.routes";
 import {
+  adminCountryRoutes,
+  adminLocationRoutes,
   countryRoutes,
   locationRoutes,
 } from "./modules/locations/location.routes";
@@ -32,5 +34,7 @@ privateRoutes.use("/bookings", bookingRoutes);
 privateRoutes.use("/admin/bookings", adminBookingRoutes);
 privateRoutes.use("/admin/cars", adminCarRoutes);
 privateRoutes.use("/admin/car-models", adminCarModelRoutes);
+privateRoutes.use("/admin/countries", adminCountryRoutes);
+privateRoutes.use("/admin/locations", adminLocationRoutes);
 privateRoutes.use("/admin/audit-logs", auditRoutes);
 privateRoutes.use("/admin", roleRoutes);

@@ -43,12 +43,6 @@ async function setRate(
   input: RateInput,
 ) {
   const { currencyCode } = input;
-  if (!(await t.Country.where({ currencyCode }).first()))
-    throw ApiError.badRequest(
-      `No country uses ${currencyCode}`,
-      { currencyCode },
-      "UNKNOWN_CURRENCY",
-    );
   const hourly = fromCents(toCents(input.hourlyRate));
   const daily = fromCents(toCents(input.dailyRate));
   const rate = await currentRate(t, modelId, currencyCode);

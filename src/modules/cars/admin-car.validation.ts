@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationSchema } from "../../utils/schemas";
+import { currencyCodeSchema, paginationSchema } from "../../utils/schemas";
 import {
   CAR_CATEGORIES,
   CAR_STATUSES,
@@ -26,11 +26,7 @@ const money = z
   .regex(/^\d{1,10}(\.\d{1,2})?$/, "Use an amount like 49.90");
 
 const rateSchema = z.strictObject({
-  currencyCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Use a currency code like THB"),
+  currencyCode: currencyCodeSchema,
   hourlyRate: money,
   dailyRate: money,
 });

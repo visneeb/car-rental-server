@@ -1,6 +1,6 @@
-model Car {
-  id         String @id @default(uuid()) @db.Uuid
-  locationId String @db.Uuid // home branch (determines country, currency, timezone)
+// What identical cars share: specs, photos and prices.
+model CarModel {
+  id String @id @default(uuid()) @db.Uuid
 
   brand           String       @db.VarChar(50)
   model           String       @db.VarChar(80)
@@ -11,43 +11,61 @@ model Car {
   seats           Int          @db.SmallInt
   doors           Int          @db.SmallInt
   luggageCapacity Int          @default(0) @db.SmallInt // number of large bags
-  color           String?      @db.VarChar(30)
-  licensePlate    String       @unique @db.VarChar(20)
-  mileageKm       Int?
   features        String[]     @default([]) // e.g. ["Bluetooth", "Apple CarPlay", "A/C"]
   description     String?      @db.Text
+
+  images CarModelImage[]
+  rates  CarModelRate[]
+  cars   Car[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([brand, model, year])
+  @@index([category])
+  @@map("car_models")
+}
+
+// One physical vehicle.
+model Car {
+  id         String @id @default(uuid()) @db.Uuid
+  modelId    String @db.Uuid
+  locationId String @db.Uuid // home branch (determines country, currency, timezone)
+
+  color        String? @db.VarChar(30)
+  licensePlate String  @unique @db.VarChar(20)
+  mileageKm    Int?
 
   status    CarStatus @default(AVAILABLE)
   deletedAt DateTime? @db.Timestamptz(3) // soft delete: bookings keep referencing the car
 
+  carModel CarModel @relation(fields: [modelId], references: [id], onDelete: Restrict)
   location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
 
-  images   CarImage[]
-  rates    CarRate[]
   options  CarOption[]
   bookings Booking[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
+  @@index([modelId])
   @@index([locationId, status])
-  @@index([category])
   @@index([deletedAt])
   @@map("cars")
 }
 
-model CarImage {
+model CarModelImage {
   id        String  @id @default(uuid()) @db.Uuid
-  carId     String  @db.Uuid
+  modelId   String  @db.Uuid
   url       String  @db.VarChar(500)
   altText   String? @db.VarChar(200)
   sortOrder Int     @default(0) @db.SmallInt
   isPrimary Boolean @default(false)
 
-  car Car @relation(fields: [carId], references: [id], onDelete: Cascade)
+  carModel CarModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
-  @@index([carId, sortOrder])
-  @@map("car_images")
+  @@index([modelId, sortOrder])
+  @@map("car_model_images")
 }

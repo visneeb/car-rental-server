@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationSchema } from "../../utils/schemas";
+import { currencyCodeSchema, paginationSchema } from "../../utils/schemas";
 import {
   CAR_CATEGORIES,
   CAR_STATUSES,
@@ -25,9 +25,23 @@ const money = z
   .trim()
   .regex(/^\d{1,10}(\.\d{1,2})?$/, "Use an amount like 49.90");
 
-// A new car comes with its first rate and an optional photo, so it is rentable right away.
-export const createCarSchema = z.strictObject({
-  locationId: z.uuid(),
+const rateSchema = z.strictObject({
+  currencyCode: currencyCodeSchema,
+  hourlyRate: money,
+  dailyRate: money,
+});
+
+const rates = z
+  .array(rateSchema)
+  .min(1)
+  .max(20)
+  .refine(
+    (r) => new Set(r.map((x) => x.currencyCode)).size === r.length,
+    "Give each currency only once",
+  );
+
+// What identical cars share. It needs a price in at least one currency.
+export const createCarModelSchema = z.strictObject({
   brand: z.string().trim().min(1).max(50),
   model: z.string().trim().min(1).max(80),
   year: z
@@ -42,25 +56,38 @@ export const createCarSchema = z.strictObject({
   doors: z.number().int().min(1).max(6),
   // No .default() here: the service fills 0 / [] on create, so .partial() below really means "unchanged".
   luggageCapacity: z.number().int().min(0).max(20).optional(),
-  color: z.string().trim().min(1).max(30).optional(),
-  licensePlate: z.string().trim().toUpperCase().min(1).max(20),
-  mileageKm: z.number().int().min(0).optional(),
   features: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
   description: z.string().trim().min(1).max(5000).optional(),
   imageUrl: z.url().max(500).optional(),
-  hourlyRate: money,
-  dailyRate: money,
+  rates,
 });
 
-export type CreateCarInput = z.infer<typeof createCarSchema>;
-
-// Every field optional (missing = unchanged); null clears the optional text/number fields.
+// Every field optional (missing = unchanged); null clears the description.
+// `rates` adds or replaces the listed currencies and leaves the others alone.
 // shortcut: no way to remove the photo (imageUrl only replaces it); add imageUrl null when needed.
+export const updateCarModelSchema = createCarModelSchema.partial().extend({
+  description: createCarModelSchema.shape.description.nullable(),
+});
+
+// One physical car of an existing model.
+export const createCarSchema = z.strictObject({
+  modelId: z.uuid(),
+  locationId: z.uuid(),
+  licensePlate: z.string().trim().toUpperCase().min(1).max(20),
+  color: z.string().trim().min(1).max(30).optional(),
+  mileageKm: z.number().int().min(0).optional(),
+});
+
+// Missing = unchanged; null clears the optional fields.
 export const updateCarSchema = createCarSchema.partial().extend({
   color: createCarSchema.shape.color.nullable(),
   mileageKm: createCarSchema.shape.mileageKm.nullable(),
-  description: createCarSchema.shape.description.nullable(),
 });
+
+export type CreateCarModelInput = z.infer<typeof createCarModelSchema>;
+export type UpdateCarModelInput = z.infer<typeof updateCarModelSchema>;
+export type RateInput = z.infer<typeof rateSchema>;
+export type CreateCarInput = z.infer<typeof createCarSchema>;
 
 export const carStatusSchema = z.strictObject({ status: z.enum(CAR_STATUSES) });
 

@@ -7,6 +7,8 @@ import { idParamsSchema } from "../../utils/schemas";
 import {
   adminCarQuerySchema,
   carStatusSchema,
+  createCarModelSchema,
+  updateCarModelSchema,
   createCarSchema,
   updateCarSchema,
 } from "./admin-car.validation";
@@ -56,4 +58,27 @@ adminCarRoutes.delete(
   "/:id",
   validate({ params: idParamsSchema }),
   adminCarController.deleteCar,
+);
+
+// Mounted at /admin/car-models; same permission.
+export const adminCarModelRoutes = Router();
+
+adminCarModelRoutes.use(authorize(PERMISSIONS.CARS_MANAGE));
+
+adminCarModelRoutes.get("/", adminCarController.listModels);
+adminCarModelRoutes.get("/schema", adminCarController.getCreateModelSchema);
+adminCarModelRoutes.post(
+  "/",
+  validate({ body: createCarModelSchema }),
+  adminCarController.createModel,
+);
+adminCarModelRoutes.get(
+  "/:id",
+  validate({ params: idParamsSchema }),
+  adminCarController.getModel,
+);
+adminCarModelRoutes.patch(
+  "/:id",
+  validate({ params: idParamsSchema, body: updateCarModelSchema }),
+  adminCarController.updateModel,
 );

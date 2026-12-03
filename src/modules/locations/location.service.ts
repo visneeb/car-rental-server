@@ -1,11 +1,37 @@
 import { db } from "../../config/database";
-import type { LocationQuery } from "./location.validation";
+import { ApiError, isUniqueViolation } from "../../utils/api-error";
+import { audit, type Actor } from "../audit/audit.service";
+import type {
+  CreateCountryInput,
+  CreateLocationInput,
+  LocationQuery,
+} from "./location.validation";
 
 export async function listCountries() {
   return db.orm.public.Country.where({ isActive: true })
     .select("code", "name", "currencyCode", "defaultTimezone")
     .orderBy((c) => c.name.asc())
     .all();
+}
+
+export async function createCountry(actor: Actor, input: CreateCountryInput) {
+  return db
+    .transaction(async (tx) => {
+      const t = tx.orm.public;
+      const { id } = await t.Country.create(input);
+      await audit(t, actor, {
+        action: "CREATE",
+        entityType: "Country",
+        entityId: id,
+        after: input,
+      });
+      return { id };
+    })
+    .catch((err: unknown) => {
+      throw isUniqueViolation(err)
+        ? ApiError.conflict("This country already exists", "COUNTRY_EXISTS")
+        : err;
+    });
 }
 
 export async function listLocations({ country }: LocationQuery) {
@@ -31,4 +57,41 @@ export async function listLocations({ country }: LocationQuery) {
     phone: l.phone,
     country: { code: country.code, name: country.name },
   }));
+}
+
+export async function createLocation(actor: Actor, input: CreateLocationInput) {
+  const { countryCode, ...fields } = input;
+  return db
+    .transaction(async (tx) => {
+      const t = tx.orm.public;
+      const country = await t.Country.where({
+        code: countryCode,
+        isActive: true,
+      }).first();
+      if (!country)
+        throw ApiError.badRequest(
+          "Country not found",
+          { countryCode },
+          "COUNTRY_NOT_FOUND",
+        );
+      const { id } = await t.Location.create({
+        ...fields,
+        countryId: country.id,
+      });
+      await audit(t, actor, {
+        action: "CREATE",
+        entityType: "Location",
+        entityId: id,
+        after: input as never,
+      });
+      return { id };
+    })
+    .catch((err: unknown) => {
+      throw isUniqueViolation(err)
+        ? ApiError.conflict(
+            "This branch code already exists",
+            "LOCATION_EXISTS",
+          )
+        : err;
+    });
 }

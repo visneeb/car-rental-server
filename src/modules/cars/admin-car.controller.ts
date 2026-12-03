@@ -7,11 +7,15 @@ import { UPLOAD_DIR } from "../../config/uploads";
 import { ApiError } from "../../utils/api-error";
 import { actorFrom } from "../audit/audit.service";
 import * as adminCarService from "./admin-car.service";
+import * as carModelService from "./car-model.service";
 import {
+  createCarModelSchema,
   createCarSchema,
   type AdminCarQuery,
   type CarStatusInput,
   type CreateCarInput,
+  type CreateCarModelInput,
+  type UpdateCarModelInput,
   type UpdateCarInput,
 } from "./admin-car.validation";
 
@@ -99,4 +103,37 @@ export async function listCars(req: Request, res: Response) {
   res.json(
     await adminCarService.listCars(req.query as unknown as AdminCarQuery),
   );
+}
+
+export function getCreateModelSchema(_req: Request, res: Response) {
+  res.json({ data: z.toJSONSchema(createCarModelSchema, { io: "input" }) });
+}
+
+export async function listModels(_req: Request, res: Response) {
+  res.json({ data: await carModelService.listModels() });
+}
+
+export async function getModel(req: Request, res: Response) {
+  res.json({
+    data: await carModelService.getModel(req.params["id"] as string),
+  });
+}
+
+export async function createModel(req: Request, res: Response) {
+  res.status(201).json({
+    data: await carModelService.createModel(
+      actorFrom(req),
+      req.body as CreateCarModelInput,
+    ),
+  });
+}
+
+export async function updateModel(req: Request, res: Response) {
+  res.json({
+    data: await carModelService.updateModel(
+      actorFrom(req),
+      req.params["id"] as string,
+      req.body as UpdateCarModelInput,
+    ),
+  });
 }

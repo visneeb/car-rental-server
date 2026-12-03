@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8/contract';
-import endContract from '../../snapshots/e82a2fbc4a4dac791175c9063c3c054436312d0ae4da063c633b40e3a2e3e5f8/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/aca4dd8acef72bf449a4e489e6ae6aead524f3f5b35243767334b6e56c842d9d/contract';
+import endContract from '../../snapshots/aca4dd8acef72bf449a4e489e6ae6aead524f3f5b35243767334b6e56c842d9d/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -297,12 +297,11 @@ export default class M extends Migration<never, End> {
       }),
       this.createTable({
         schema: 'public',
-        table: 'car_images',
+        table: 'car_model_images',
         columns: [
           col('altText', 'character varying(200)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 200 } },
           }),
-          col('carId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
           col('createdAt', 'timestamptz(3)', {
             notNull: true,
             default: fn(sql`now()`),
@@ -314,6 +313,7 @@ export default class M extends Migration<never, End> {
             default: lit(false),
             codecRef: { codecId: 'pg/bool@1' },
           }),
+          col('modelId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
           col('sortOrder', 'int2', {
             notNull: true,
             default: lit(0),
@@ -323,6 +323,91 @@ export default class M extends Migration<never, End> {
             notNull: true,
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 500 } },
           }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'car_model_rates',
+        columns: [
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('createdById', 'uuid', { codecRef: { codecId: 'pg/uuid@1' } }),
+          col('currencyCode', 'character(3)', {
+            notNull: true,
+            codecRef: { codecId: 'sql/char@1', typeParams: { length: 3 } },
+          }),
+          col('dailyRate', 'numeric(12,2)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/numeric@1', typeParams: { precision: 12, scale: 2 } },
+          }),
+          col('effectiveFrom', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('effectiveTo', 'timestamptz(3)', {
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('hourlyRate', 'numeric(12,2)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/numeric@1', typeParams: { precision: 12, scale: 2 } },
+          }),
+          col('id', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
+          col('modelId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
+        ],
+        constraints: [primaryKey(['id'])],
+      }),
+      this.createTable({
+        schema: 'public',
+        table: 'car_models',
+        columns: [
+          col('brand', 'character varying(50)', {
+            notNull: true,
+            codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 50 } },
+          }),
+          col('category', '"CarCategory"', {
+            notNull: true,
+            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'CarCategory' } },
+          }),
+          col('createdAt', 'timestamptz(3)', {
+            notNull: true,
+            default: fn(sql`now()`),
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
+          col('doors', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
+          col('features', 'text[]', {
+            default: lit([]),
+            codecRef: { codecId: 'pg/text@1', many: true },
+          }),
+          col('fuelType', '"FuelType"', {
+            notNull: true,
+            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'FuelType' } },
+          }),
+          col('id', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
+          col('luggageCapacity', 'int2', {
+            notNull: true,
+            default: lit(0),
+            codecRef: { codecId: 'pg/int2@1' },
+          }),
+          col('model', 'character varying(80)', {
+            notNull: true,
+            codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 80 } },
+          }),
+          col('seats', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
+          col('transmission', '"Transmission"', {
+            notNull: true,
+            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'Transmission' } },
+          }),
+          col('updatedAt', 'timestamptz(3)', {
+            notNull: true,
+            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
+          }),
+          col('year', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -370,51 +455,8 @@ export default class M extends Migration<never, End> {
       }),
       this.createTable({
         schema: 'public',
-        table: 'car_rates',
-        columns: [
-          col('carId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
-          col('createdAt', 'timestamptz(3)', {
-            notNull: true,
-            default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
-          }),
-          col('createdById', 'uuid', { codecRef: { codecId: 'pg/uuid@1' } }),
-          col('currencyCode', 'character(3)', {
-            notNull: true,
-            codecRef: { codecId: 'sql/char@1', typeParams: { length: 3 } },
-          }),
-          col('dailyRate', 'numeric(12,2)', {
-            notNull: true,
-            codecRef: { codecId: 'pg/numeric@1', typeParams: { precision: 12, scale: 2 } },
-          }),
-          col('effectiveFrom', 'timestamptz(3)', {
-            notNull: true,
-            default: fn(sql`now()`),
-            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
-          }),
-          col('effectiveTo', 'timestamptz(3)', {
-            codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
-          }),
-          col('hourlyRate', 'numeric(12,2)', {
-            notNull: true,
-            codecRef: { codecId: 'pg/numeric@1', typeParams: { precision: 12, scale: 2 } },
-          }),
-          col('id', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
-        ],
-        constraints: [primaryKey(['id'])],
-      }),
-      this.createTable({
-        schema: 'public',
         table: 'cars',
         columns: [
-          col('brand', 'character varying(50)', {
-            notNull: true,
-            codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 50 } },
-          }),
-          col('category', '"CarCategory"', {
-            notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'CarCategory' } },
-          }),
           col('color', 'character varying(30)', {
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 30 } },
           }),
@@ -426,47 +468,23 @@ export default class M extends Migration<never, End> {
           col('deletedAt', 'timestamptz(3)', {
             codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
           }),
-          col('description', 'text', { codecRef: { codecId: 'pg/text@1' } }),
-          col('doors', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
-          col('features', 'text[]', {
-            default: lit([]),
-            codecRef: { codecId: 'pg/text@1', many: true },
-          }),
-          col('fuelType', '"FuelType"', {
-            notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'FuelType' } },
-          }),
           col('id', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
           col('licensePlate', 'character varying(20)', {
             notNull: true,
             codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 20 } },
           }),
           col('locationId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
-          col('luggageCapacity', 'int2', {
-            notNull: true,
-            default: lit(0),
-            codecRef: { codecId: 'pg/int2@1' },
-          }),
           col('mileageKm', 'int4', { codecRef: { codecId: 'pg/int4@1' } }),
-          col('model', 'character varying(80)', {
-            notNull: true,
-            codecRef: { codecId: 'sql/varchar@1', typeParams: { length: 80 } },
-          }),
-          col('seats', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
+          col('modelId', 'uuid', { notNull: true, codecRef: { codecId: 'pg/uuid@1' } }),
           col('status', '"CarStatus"', {
             notNull: true,
             default: lit('AVAILABLE'),
             codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'CarStatus' } },
           }),
-          col('transmission', '"Transmission"', {
-            notNull: true,
-            codecRef: { codecId: 'pg/enum@1', typeParams: { typeName: 'Transmission' } },
-          }),
           col('updatedAt', 'timestamptz(3)', {
             notNull: true,
             codecRef: { codecId: 'pg/timestamptz-date@1', typeParams: { precision: 3 } },
           }),
-          col('year', 'int2', { notNull: true, codecRef: { codecId: 'pg/int2@1' } }),
         ],
         constraints: [primaryKey(['id'])],
       }),
@@ -798,9 +816,28 @@ export default class M extends Migration<never, End> {
       }),
       this.createIndex({
         schema: 'public',
-        table: 'car_images',
-        index: 'car_images_carId_sortOrder_idx',
-        columns: ['carId', 'sortOrder'],
+        table: 'car_model_images',
+        index: 'car_model_images_modelId_sortOrder_idx',
+        columns: ['modelId', 'sortOrder'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'car_model_rates',
+        index: 'car_model_rates_modelId_currencyCode_effectiveFrom_idx',
+        columns: ['modelId', 'currencyCode', 'effectiveFrom'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'car_models',
+        index: 'car_models_brand_model_year_key',
+        columns: ['brand', 'model', 'year'],
+        extras: { unique: true },
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'car_models',
+        index: 'car_models_category_idx',
+        columns: ['category'],
       }),
       this.createIndex({
         schema: 'public',
@@ -814,18 +851,6 @@ export default class M extends Migration<never, End> {
         table: 'car_options',
         index: 'car_options_optionId_idx',
         columns: ['optionId'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'car_rates',
-        index: 'car_rates_carId_effectiveFrom_idx',
-        columns: ['carId', 'effectiveFrom'],
-      }),
-      this.createIndex({
-        schema: 'public',
-        table: 'cars',
-        index: 'cars_category_idx',
-        columns: ['category'],
       }),
       this.createIndex({
         schema: 'public',
@@ -845,6 +870,12 @@ export default class M extends Migration<never, End> {
         table: 'cars',
         index: 'cars_locationId_status_idx',
         columns: ['locationId', 'status'],
+      }),
+      this.createIndex({
+        schema: 'public',
+        table: 'cars',
+        index: 'cars_modelId_idx',
+        columns: ['modelId'],
       }),
       this.createIndex({
         schema: 'public',
@@ -1042,12 +1073,34 @@ export default class M extends Migration<never, End> {
       }),
       this.addForeignKey({
         schema: 'public',
-        table: 'car_images',
+        table: 'car_model_images',
         foreignKey: {
-          name: 'car_images_carId_fkey',
-          columns: ['carId'],
-          references: { schema: 'public', table: 'cars', columns: ['id'] },
+          name: 'car_model_images_modelId_fkey',
+          columns: ['modelId'],
+          references: { schema: 'public', table: 'car_models', columns: ['id'] },
           onDelete: 'cascade',
+          onUpdate: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'car_model_rates',
+        foreignKey: {
+          name: 'car_model_rates_modelId_fkey',
+          columns: ['modelId'],
+          references: { schema: 'public', table: 'car_models', columns: ['id'] },
+          onDelete: 'cascade',
+          onUpdate: 'cascade',
+        },
+      }),
+      this.addForeignKey({
+        schema: 'public',
+        table: 'car_model_rates',
+        foreignKey: {
+          name: 'car_model_rates_createdById_fkey',
+          columns: ['createdById'],
+          references: { schema: 'public', table: 'users', columns: ['id'] },
+          onDelete: 'setNull',
           onUpdate: 'cascade',
         },
       }),
@@ -1075,23 +1128,12 @@ export default class M extends Migration<never, End> {
       }),
       this.addForeignKey({
         schema: 'public',
-        table: 'car_rates',
+        table: 'cars',
         foreignKey: {
-          name: 'car_rates_carId_fkey',
-          columns: ['carId'],
-          references: { schema: 'public', table: 'cars', columns: ['id'] },
-          onDelete: 'cascade',
-          onUpdate: 'cascade',
-        },
-      }),
-      this.addForeignKey({
-        schema: 'public',
-        table: 'car_rates',
-        foreignKey: {
-          name: 'car_rates_createdById_fkey',
-          columns: ['createdById'],
-          references: { schema: 'public', table: 'users', columns: ['id'] },
-          onDelete: 'setNull',
+          name: 'cars_modelId_fkey',
+          columns: ['modelId'],
+          references: { schema: 'public', table: 'car_models', columns: ['id'] },
+          onDelete: 'restrict',
           onUpdate: 'cascade',
         },
       }),
@@ -1172,38 +1214,38 @@ export default class M extends Migration<never, End> {
           onUpdate: 'cascade',
         },
       }),
-
       // Hand-added booking guards: the database itself rejects bad bookings, whatever code path
       // or SQL writes them. The prisma7Schema contract source can't declare either constraint,
       // so they live only here; see the note on model Booking in prisma/models/booking.prisma.
       // Lets a GiST index mix plain equality ("carId" =) with range overlap (&&).
-      this.createExtension({ extension: 'btree_gist' }),
+      this.createExtension({ extension: "btree_gist" }),
       this.addCheckConstraint({
-        schema: 'public',
-        table: 'bookings',
-        constraint: 'bookings_return_after_pickup',
+        schema: "public",
+        table: "bookings",
+        constraint: "bookings_return_after_pickup",
         expression: '"returnAt" > "pickupAt"',
       }),
       // Raw SQL by decision: Prisma 8 has no EXCLUDE constraint factory. Blocks two active
       // bookings of one car whose [pickupAt, returnAt) ranges overlap; back-to-back is allowed.
       // Keep the status list in sync with BLOCKING_STATUSES in src/modules/bookings/booking.types.ts.
       rawSql({
-        id: 'constraint.bookings_no_overlap',
+        id: "constraint.bookings_no_overlap",
         label: 'Add exclusion constraint "bookings_no_overlap" on "bookings"',
-        operationClass: 'additive',
+        operationClass: "additive",
         target: {
-          id: 'postgres',
+          id: "postgres",
           details: {
-            schema: 'public',
-            objectType: 'constraint',
-            name: 'bookings_no_overlap',
-            table: 'bookings',
+            schema: "public",
+            // No "exclusion" class exists; an exclusion constraint is closest to unique.
+            objectType: "unique",
+            name: "bookings_no_overlap",
+            table: "bookings",
           },
         },
         precheck: [
           {
             description: 'constraint "bookings_no_overlap" does not exist yet',
-            sql: `SELECT NOT (${constraintExists('bookings', 'bookings_no_overlap')})`,
+            sql: `SELECT NOT (${constraintExists("bookings", "bookings_no_overlap")})`,
           },
         ],
         execute: [
@@ -1218,7 +1260,7 @@ export default class M extends Migration<never, End> {
         postcheck: [
           {
             description: 'constraint "bookings_no_overlap" exists',
-            sql: constraintExists('bookings', 'bookings_no_overlap'),
+            sql: constraintExists("bookings", "bookings_no_overlap"),
           },
         ],
       }),

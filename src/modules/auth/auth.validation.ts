@@ -35,5 +35,16 @@ export const loginSchema = z.strictObject({
     .max(128, "Password must be at most 128 characters"),
 });
 
+export const changePasswordSchema = z
+  .strictObject({
+    currentPassword: loginSchema.shape.password,
+    newPassword: passwordSchema,
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: "Choose a password different from the current one",
+    path: ["newPassword"],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

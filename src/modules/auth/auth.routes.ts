@@ -1,8 +1,13 @@
 import { Router } from "express";
+import { authenticate } from "../../middlewares/authenticate";
 import { createLimiter } from "../../middlewares/rate-limit";
 import { validate } from "../../middlewares/validate";
 import * as authController from "./auth.controller";
-import { loginSchema, registerSchema } from "./auth.validation";
+import {
+  changePasswordSchema,
+  loginSchema,
+  registerSchema,
+} from "./auth.validation";
 
 // Slows down password guessing and mass sign-ups from one IP.
 const credentialLimiter = createLimiter(
@@ -24,6 +29,14 @@ authRoutes.post(
   credentialLimiter,
   validate({ body: loginSchema }),
   authController.login,
+);
+// Under /auth so the new refresh cookie is scoped like the others.
+authRoutes.post(
+  "/change-password",
+  credentialLimiter,
+  authenticate,
+  validate({ body: changePasswordSchema }),
+  authController.changePassword,
 );
 authRoutes.post("/refresh", authController.refresh);
 authRoutes.post("/logout", authController.logout);

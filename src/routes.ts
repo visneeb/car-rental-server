@@ -16,6 +16,7 @@ import {
   locationRoutes,
 } from "./modules/locations/location.routes";
 import { roleRoutes } from "./modules/roles/role.routes";
+import { adminUserRoutes } from "./modules/users/admin-user.routes";
 import { userRoutes } from "./modules/users/user.routes";
 
 // No login needed.
@@ -36,5 +37,6 @@ privateRoutes.use("/admin/cars", adminCarRoutes);
 privateRoutes.use("/admin/car-models", adminCarModelRoutes);
 privateRoutes.use("/admin/countries", adminCountryRoutes);
 privateRoutes.use("/admin/locations", adminLocationRoutes);
+privateRoutes.use("/admin/users", adminUserRoutes);
 privateRoutes.use("/admin/audit-logs", auditRoutes);
 privateRoutes.use("/admin", roleRoutes);

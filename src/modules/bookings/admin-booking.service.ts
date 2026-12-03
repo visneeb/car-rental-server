@@ -65,6 +65,7 @@ const toAdminDetail = ({
 export async function listBookings(q: AdminBookingQuery) {
   let query = withDetails(db.orm.public);
   if (q.status) query = query.where({ status: q.status });
+  if (q.userId) query = query.where({ userId: q.userId });
   if (q.locationId) query = query.where({ pickupLocationId: q.locationId });
   if (q.from) query = query.where((b) => b.pickupAt.gte(q.from!));
   if (q.to) query = query.where((b) => b.pickupAt.lt(q.to!));

@@ -1,9 +1,14 @@
 import type { CookieOptions, Request, Response } from "express";
 import { isProduction } from "../../config/env";
 import { ApiError } from "../../utils/api-error";
+import { actorFrom } from "../audit/audit.service";
 import * as authService from "./auth.service";
 import type { AuthSessionResult } from "./auth.types";
-import type { LoginInput, RegisterInput } from "./auth.validation";
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+} from "./auth.validation";
 
 const REFRESH_COOKIE = "refresh_token";
 
@@ -41,6 +46,17 @@ export async function register(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   sendSession(res, 200, await authService.login(req.body as LoginInput));
+}
+
+export async function changePassword(req: Request, res: Response) {
+  sendSession(
+    res,
+    200,
+    await authService.changePassword(
+      actorFrom(req),
+      req.body as ChangePasswordInput,
+    ),
+  );
 }
 
 export async function refresh(req: Request, res: Response) {

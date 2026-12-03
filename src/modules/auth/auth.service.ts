@@ -4,6 +4,7 @@ import { db } from "../../config/database";
 import { env } from "../../config/env";
 import { ApiError, isUniqueViolation } from "../../utils/api-error";
 import { hashPassword, verifyPassword } from "../../utils/password";
+import { audit, type Actor } from "../audit/audit.service";
 import { findPublicUser } from "../users/user.service";
 import {
   isRoleName,
@@ -11,7 +12,11 @@ import {
   type AuthSessionResult,
   type AuthUser,
 } from "./auth.types";
-import type { LoginInput, RegisterInput } from "./auth.validation";
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+} from "./auth.validation";
 
 const JWT_ALGORITHM = "HS256";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -154,6 +159,39 @@ export async function login(input: LoginInput): Promise<AuthSessionResult> {
     lastLoginAt: new Date(),
   });
   return startSession(user.id);
+}
+
+/** Sets a new password, signs out every session and starts a fresh one for the caller. */
+export async function changePassword(
+  actor: Actor,
+  { currentPassword, newPassword }: ChangePasswordInput,
+): Promise<AuthSessionResult> {
+  const user = await db.orm.public.User.where({ id: actor.id })
+    .include("credential")
+    .first();
+  if (!user || !user.credential) throw ApiError.unauthorized();
+  assertCanSignIn(user);
+  // 400, not 401: the caller is signed in, and a 401 would make clients refresh and retry.
+  if (!(await verifyPassword(currentPassword, user.credential.passwordHash)))
+    throw ApiError.badRequest(
+      "Current password is incorrect",
+      [{ path: "currentPassword", message: "Current password is incorrect" }],
+      "VALIDATION_ERROR",
+    );
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.transaction(async (tx) => {
+    const t = tx.orm.public;
+    await t.UserCredential.where({ userId: actor.id }).update({ passwordHash });
+    await t.AuthSession.where({ userId: actor.id }).deleteAll();
+    await audit(t, actor, {
+      action: "UPDATE",
+      entityType: "User",
+      entityId: actor.id,
+      after: { passwordChanged: true },
+    });
+  });
+  return startSession(actor.id);
 }
 
 /** Exchanges a refresh token for a new access token and a new refresh token (rotation). */

@@ -90,6 +90,7 @@ Base URL: `/api/v1`.
 | Method      | Path                   | Description                                                    |
 | ----------- | ---------------------- | -------------------------------------------------------------- |
 | GET / PATCH | `/users/me`            | Your profile                                                   |
+| POST        | `/auth/change-password` | Signed in (`currentPassword`, `newPassword`)                   |
 | POST        | `/bookings`            | Book a car; the server calculates the price                    |
 | GET         | `/bookings?status=`    | Your bookings                                                  |
 | GET         | `/bookings/:id`        | One of your bookings                                           |
@@ -99,7 +100,7 @@ Base URL: `/api/v1`.
 
 | Method               | Path                                                       | Permission                                                                                  |
 | -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| GET                  | `/admin/bookings?status=&locationId=&from=&to=&q=`         | `bookings.manage`                                                                           |
+| GET                  | `/admin/bookings?status=&userId=&locationId=&from=&to=&q=`         | `bookings.manage`                                                                           |
 | GET                  | `/admin/bookings/:id`                                      | `bookings.manage` (adds the status history)                                                 |
 | PATCH                | `/admin/bookings/:id`                                      | `bookings.manage` (`{ "adminNote" }`)                                                       |
 | PATCH                | `/admin/bookings/:id/status`                               | `bookings.manage` (`{ "status", "reason"? }`)                                               |
@@ -111,6 +112,11 @@ Base URL: `/api/v1`.
 | GET                  | `/admin/cars/schema`, POST `/admin/cars/images`            | `cars.manage`                                                                               |
 | POST                 | `/admin/countries`                                         | `locations.manage` (`code`, `name`, `currencyCode`, `defaultTimezone`)                      |
 | POST                 | `/admin/locations`                                         | `locations.manage` (`countryCode`, `code`, `name`, `city`, `address`, `timezone`, `phone`?) |
+| GET                  | `/admin/users?q=&status=&role=`                            | `users.manage`                                                                              |
+| GET                  | `/admin/users/:id`                                         | `users.manage`                                                                              |
+| PATCH                | `/admin/users/:id/status`                                  | `users.manage` (`{ "status" }`; admin accounts need the super admin)                        |
+| PUT                  | `/admin/users/:id/admin`                                   | super admin (`{ "isAdmin" }`)                                                               |
+| DELETE               | `/admin/users/:id`                                         | super admin (soft delete; refused with open bookings)                                       |
 | GET                  | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view`                                                                              |
 | GET                  | `/admin/permissions`                                       | super admin                                                                                 |
 | GET                  | `/admin/roles`                                             | super admin                                                                                 |
@@ -151,7 +157,8 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **Who can do what:**
   - **Roles:** each user has one or more, e.g. `SUPER_ADMIN`, `ADMIN`, `CUSTOMER`.
   - **Permissions:** each admin route checks one (e.g. `bookings.manage`), read from the database on every request, so a change applies immediately.
-  - **Super admin** passes every check, and only the super admin can change role permissions.
+  - **Super admin** passes every check, and only the super admin can change role permissions and decide who is an admin.
+  - **Account changes:** nobody can change their own account or a super admin's. Suspending or deactivating signs the user out; an access token already issued lasts until it expires (15 minutes by default).
 - **Validation:** every request's params, query and body go through Zod schemas that reject unknown fields. A client therefore cannot send its own `totalAmount`, `status` or `userId`. Malformed ids get a 400 before reaching the database.
 - **Data exposure:** customers only see their own bookings; someone else's returns 404, so ids can't be probed. The public car view hides the licence plate and mileage.
 - **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and a limit of 20 login or register attempts per 15 minutes per IP.
@@ -187,5 +194,5 @@ The database constraints and endpoints have been checked by hand. There are no a
 
 ## Not built yet
 
-- **Admin management** of cars, images, rates, add-ons, branches and users. The planned permissions already exist: `cars.manage`, `pricing.manage`, `locations.manage`, `users.manage`.
+- **Admin management** of add-ons, and creating or editing users. The planned permissions already exist: `pricing.manage`, `users.manage`.
 - **Reports**, **payments**, **discounts and tax** (always `0.00` for now), **image upload** (images are URLs), and **email notifications**.

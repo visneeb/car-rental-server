@@ -1,1 +1,1 @@
-export const likeContains = (s: string) => `%${s.replace(/[\%_]/g, "\$&")}%`;
+export const likeContains = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;

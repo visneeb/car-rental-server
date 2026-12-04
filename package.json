@@ -22,7 +22,7 @@
   },
   "scripts": {
     "db:emit": "prisma contract emit",
-    "db:migrate": "prisma db migrate",
+    "db:setup": "prisma db init && npm run db:seed",
     "db:seed": "tsx prisma/seeds.ts",
     "test": "tsx --test src/**/*.test.ts",
     "typecheck": "tsc --noEmit",

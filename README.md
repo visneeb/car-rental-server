@@ -161,6 +161,8 @@ The rate in effect at pick-up applies. Times are judged in the **pick-up branch'
 2. The time left over is billed per started hour at the hourly rate.
 3. That time becomes one more day instead when it is over 8 hours, or when the car comes back after 14:00 local time.
 
+To pick add-ons, send `options: [{ "carOptionId", "quantity"? }]` to the quote or booking endpoint, using the ids from `GET /cars/:id`. `quantity` defaults to 1, so a `CHECKBOX` add-on only needs its id.
+
 Add-ons are charged per booking, per started day or per hour. All sums are done in integer cents. The price is calculated on the server and stored with the booking, so later rate changes don't change existing bookings.
 
 ## Security

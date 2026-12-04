@@ -78,6 +78,7 @@ model BookingOption {
   bookingId   String            @db.Uuid
   carOptionId String?           @db.Uuid
   name        String            @db.VarChar(100)
+  inputType   AddOnInputType    @default(QUANTITY)
   pricingUnit OptionPricingUnit
   unitPrice   Decimal           @db.Decimal(12, 2)
   quantity    Int               @default(1) @db.SmallInt

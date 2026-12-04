@@ -8,6 +8,7 @@ import {
   toCents,
   type OptionPricingUnit,
 } from "../src/modules/pricing/pricing.service";
+import { addBookingConstraints } from "./constraints";
 import { PERMISSION_KEYS } from "../src/modules/roles/role.types";
 import { hashPassword } from "../src/utils/password";
 import { localParts, zonedTimeToUtc } from "../src/utils/date-time";
@@ -760,6 +761,7 @@ async function wipe(tx: Tx) {
 async function seed(tx: Tx) {
   const t = tx.orm.public;
   await wipe(tx);
+  await addBookingConstraints(tx); // after the wipe, so old rows can't block them
 
   // Roles & users
   const superAdminRole = await t.Role.create({
@@ -875,6 +877,7 @@ async function seed(tx: Tx) {
           code: o.code,
           name: o.name,
           description: o.description,
+          inputType: o.maxQuantity === 1 ? "CHECKBOX" : "QUANTITY",
         })
       ).id,
     );

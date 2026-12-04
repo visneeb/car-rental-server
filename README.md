@@ -12,9 +12,14 @@ Requirements: Node.js 22+ and Docker.
 cp .env.example .env          # then set JWT_ACCESS_SECRET to a random 32+ character string
 docker compose up -d          # PostgreSQL on localhost:5433
 npm install
-npm run db:migrate            # creates the schema, constraints included
-npm run db:seed               # sample data; WIPES every table first
+npm run db:setup              # empty database: creates the schema, then seeds it
 npm run dev                   # http://localhost:4000, health check at /health
+```
+
+`npm run db:seed` alone reloads the sample data and **wipes every table first**. After a schema change, start from an empty database (this deletes all local data):
+
+```bash
+docker compose down -v && docker compose up -d --wait && npm run db:setup
 ```
 
 Other scripts: `npm test` runs the unit tests (no database needed), `npm run typecheck` checks types.
@@ -36,7 +41,7 @@ The seed refuses to run when `NODE_ENV=production`.
 prisma/
   models/*.prisma        data model, one file per area
   seeds.ts               development data
-migrations/app/          the migration (schema + hand-written constraints)
+  constraints.ts         booking constraints, added by the seed
 src/
   app.ts                 Express setup: security headers, CORS, body limit, error handler
   routes.ts              public vs private (login required) route groups
@@ -73,56 +78,62 @@ Base URL: `/api/v1`.
 
 ### Public
 
-| Method | Path                                                                               | Description                                                                              |
-| ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| POST   | `/auth/register`                                                                   | Create a customer account                                                                |
-| POST   | `/auth/login`                                                                      | Returns an access token and sets the refresh cookie                                      |
-| POST   | `/auth/register-and-book`                                                          | `{ account, booking }`: creates a customer and their first booking, or neither            |
-| POST   | `/auth/refresh`                                                                    | New access token; the refresh token is replaced on every use                             |
-| POST   | `/auth/logout`                                                                     | Revokes the session                                                                      |
-| GET    | `/countries`                                                                       | Active countries                                                                         |
-| GET    | `/locations?country=TH`                                                            | Active branches                                                                          |
-| GET    | `/cars?country=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
-| GET    | `/cars/:id`                                                                        | Car details, images and add-on options                                                   |
-| POST   | `/cars/:id/quote`                                                                  | Price breakdown and availability; stores nothing                                         |
+| Method | Path                                                                                     | Description                                                                              |
+| ------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| POST   | `/auth/register`                                                                         | Create a customer account                                                                |
+| POST   | `/auth/login`                                                                            | Returns an access token and sets the refresh cookie                                      |
+| POST   | `/auth/register-and-book`                                                                | `{ account, booking }`: creates a customer and their first booking, or neither           |
+| POST   | `/auth/refresh`                                                                          | New access token; the refresh token is replaced on every use                             |
+| POST   | `/auth/logout`                                                                           | Revokes the session                                                                      |
+| GET    | `/countries`                                                                             | Active countries (`?hasCars=true`: only with cars, plus `cities`)                        |
+| GET    | `/locations?country=TH`                                                                  | Active branches                                                                          |
+| GET    | `/cars?country=&city=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
+| GET    | `/cars/:id`                                                                              | Car details, images and add-on options                                                   |
+| GET    | `/exchange-rates`                                                                        | Daily ECB rates per EUR (from frankfurter.dev, cached), for price estimates only         |
+| POST   | `/cars/:id/quote`                                                                        | Price breakdown and availability; stores nothing                                         |
 
 ### Logged in
 
-| Method      | Path                   | Description                                                    |
-| ----------- | ---------------------- | -------------------------------------------------------------- |
-| GET / PATCH | `/users/me`            | Your profile                                                   |
+| Method      | Path                    | Description                                                    |
+| ----------- | ----------------------- | -------------------------------------------------------------- |
+| GET / PATCH | `/users/me`             | Your profile                                                   |
 | POST        | `/auth/change-password` | Signed in (`currentPassword`, `newPassword`)                   |
-| POST        | `/bookings`            | Book a car; the server calculates the price                    |
-| GET         | `/bookings?status=`    | Your bookings                                                  |
-| GET         | `/bookings/:id`        | One of your bookings                                           |
-| PATCH       | `/bookings/:id/status` | `{ "status": "CANCELLED", "reason"? }`, allowed before pick-up |
+| POST        | `/bookings`             | Book a car; the server calculates the price                    |
+| GET         | `/bookings?status=`     | Your bookings                                                  |
+| GET         | `/bookings/:id`         | One of your bookings                                           |
+| PATCH       | `/bookings/:id/status`  | `{ "status": "CANCELLED", "reason"? }`, allowed before pick-up |
 
 ### Admin
 
-| Method               | Path                                                       | Permission                                                                                  |
-| -------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| GET                  | `/admin/bookings?status=&userId=&locationId=&from=&to=&q=`         | `bookings.manage`                                                                           |
-| GET                  | `/admin/bookings/:id`                                      | `bookings.manage` (adds the status history)                                                 |
-| PATCH                | `/admin/bookings/:id`                                      | `bookings.manage` (`{ "adminNote" }`)                                                       |
-| PATCH                | `/admin/bookings/:id/status`                               | `bookings.manage` (`{ "status", "reason"? }`)                                               |
-| GET                  | `/admin/reports/bookings?from=&to=`                        | `reports.view` (counts and amounts by status, month and pick-up location; period is by pick-up time)                    |
-| GET / POST           | `/admin/car-models`                                        | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`)        |
-| GET                  | `/admin/car-models/schema`                                 | `cars.manage`                                                                               |
-| GET / PATCH          | `/admin/car-models/:id`                                    | `cars.manage` (`rates` adds or replaces the listed currencies)                              |
-| GET / POST           | `/admin/cars`                                              | `cars.manage` (a car is `modelId`, `locationId`, `licensePlate`, `color`, `mileageKm`)      |
-| GET / PATCH / DELETE | `/admin/cars/:id`, PATCH `/admin/cars/:id/status`          | `cars.manage`                                                                               |
-| GET                  | `/admin/cars/schema`, POST `/admin/cars/images`            | `cars.manage`                                                                               |
-| POST                 | `/admin/countries`                                         | `locations.manage` (`code`, `name`, `currencyCode`, `defaultTimezone`)                      |
-| POST                 | `/admin/locations`                                         | `locations.manage` (`countryCode`, `code`, `name`, `city`, `address`, `timezone`, `phone`?) |
-| GET                  | `/admin/users?q=&status=&role=`                            | `users.manage`                                                                              |
-| GET                  | `/admin/users/:id`                                         | `users.manage`                                                                              |
-| PATCH                | `/admin/users/:id/status`                                  | `users.manage` (`{ "status" }`; admin accounts need the super admin)                        |
-| PUT                  | `/admin/users/:id/admin`                                   | super admin (`{ "isAdmin" }`)                                                               |
-| DELETE               | `/admin/users/:id`                                         | super admin (soft delete; refused with open bookings)                                       |
-| GET                  | `/admin/audit-logs?entityType=&entityId=&actorId=&action=` | `reports.view`                                                                              |
-| GET                  | `/admin/permissions`                                       | super admin                                                                                 |
-| GET                  | `/admin/roles`                                             | super admin                                                                                 |
-| PUT                  | `/admin/roles/:name/permissions`                           | super admin (`{ "permissions": [...] }`)                                                    |
+| Method               | Path                                                                   | Permission                                                                                               |
+| -------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| GET                  | `/admin/bookings?status=&userId=&lateReturn=&locationId=&from=&to=&q=` | `bookings.manage`                                                                                        |
+| GET                  | `/admin/bookings/:id`                                                  | `bookings.manage` (adds the status history)                                                              |
+| PATCH                | `/admin/bookings/:id`                                                  | `bookings.manage` (`{ "adminNote" }`)                                                                    |
+| PATCH                | `/admin/bookings/:id/status`                                           | `bookings.manage` (`{ "status", "reason"? }`; completing also takes `returnedAt`?, `lateFee`?)           |
+| GET                  | `/admin/bookings/:id/late-fee?returnedAt=`                             | `bookings.manage` (suggested fee: extra rental time past a 30-minute grace)                              |
+| GET                  | `/admin/reports/bookings?from=&to=`                                    | `reports.view` (counts and amounts by status, month and pick-up location; period is by pick-up time)     |
+| GET / POST           | `/admin/car-models`                                                    | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`)                     |
+| GET                  | `/admin/car-models/schema`                                             | `cars.manage`                                                                                            |
+| GET / PATCH          | `/admin/car-models/:id`                                                | `cars.manage` (`rates` adds or replaces the listed currencies)                                           |
+| GET / POST           | `/admin/cars`                                                          | `cars.manage` (a car is `modelId`, `locationId`, `licensePlate`, `color`, `mileageKm`)                   |
+| GET / PATCH / DELETE | `/admin/cars/:id`, PATCH `/admin/cars/:id/status`                      | `cars.manage`                                                                                            |
+| GET                  | `/admin/cars/schema`, POST `/admin/cars/images`                        | `cars.manage`                                                                                            |
+| GET / POST           | `/admin/add-ons`                                                       | `cars.manage` (add-on catalogue; `code`, `name`, `description`?, `inputType`?: `CHECKBOX` or `QUANTITY`) |
+| PATCH                | `/admin/add-ons/:id`                                                   | `cars.manage` (`name`, `description`, `inputType`, `isActive`)                                           |
+| GET                  | `/admin/cars/:id/add-ons`                                              | `cars.manage` (what this car offers)                                                                     |
+| PUT / DELETE         | `/admin/cars/:id/add-ons/:addOnId`                                     | `cars.manage` (`price`, `pricingUnit`, `maxQuantity`, 1 for a checkbox; currency follows the branch)     |
+| POST                 | `/admin/countries`                                                     | `locations.manage` (`code`, `name`, `currencyCode`, `defaultTimezone`)                                   |
+| POST                 | `/admin/locations`                                                     | `locations.manage` (`countryCode`, `code`, `name`, `city`, `address`, `timezone`, `phone`?)              |
+| GET                  | `/admin/users?q=&status=&role=`                                        | `users.manage`                                                                                           |
+| GET                  | `/admin/users/:id`                                                     | `users.manage`                                                                                           |
+| PATCH                | `/admin/users/:id/status`                                              | `users.manage` (`{ "status" }`; admin accounts need the super admin)                                     |
+| PUT                  | `/admin/users/:id/admin`                                               | super admin (`{ "isAdmin" }`)                                                                            |
+| DELETE               | `/admin/users/:id`                                                     | super admin (soft delete; refused with open bookings)                                                    |
+| GET                  | `/admin/audit-logs?entityType=&entityId=&actorId=&action=`             | `reports.view`                                                                                           |
+| GET                  | `/admin/permissions`                                                   | super admin                                                                                              |
+| GET                  | `/admin/roles`                                                         | super admin                                                                                              |
+| PUT                  | `/admin/roles/:name/permissions`                                       | super admin (`{ "permissions": [...] }`)                                                                 |
 
 ## Business rules
 
@@ -177,9 +188,9 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **No double booking, enforced twice:**
   1. Creating a booking locks the car's row, then checks for overlapping bookings.
   2. The `bookings_no_overlap` exclusion constraint makes PostgreSQL itself reject an active booking (PENDING, APPROVED, IN_PROGRESS) whose `[pickupAt, returnAt)` range overlaps another for the same car. It holds even for code or SQL that skips the app. Another constraint, `bookings_return_after_pickup`, requires return to be after pick-up.
-- **Why those constraints are hand-written:** the schema format in use can't declare them, so they are written at the end of `migrations/app/*_init/migration.ts`, with a note on the `Booking` model.
+- **Why those constraints are hand-written:** the schema format in use can't declare them, so `prisma/constraints.ts` adds them when the database is seeded.
   - Keep their status list in sync with `BLOCKING_STATUSES` in `booking.types.ts`.
-  - Apply schema changes with `migration plan` and `db migrate`, not `prisma db update`, because Prisma does not know these constraints exist.
+  - No migrations are committed. A database that is never seeded (such as production) does not get these constraints, and `prisma db update` can drop them; run the seed again afterwards on a development database.
 - **Permission keys are defined in code** (`src/modules/roles/role.types.ts`). `role_permissions.permission` therefore has no foreign key: the code is the list of valid keys, and the API rejects unknown ones.
 - **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
 

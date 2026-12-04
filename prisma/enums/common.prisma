@@ -35,6 +35,12 @@ enum FuelType {
   ELECTRIC
 }
 
+// How a customer picks an add-on.
+enum AddOnInputType {
+  CHECKBOX // chosen or not; always one
+  QUANTITY // chosen, then how many
+}
+
 enum OptionPricingUnit {
   PER_BOOKING // flat fee once per booking
   PER_DAY // multiplied by billed days (a partial day counts as 1)

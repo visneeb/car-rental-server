@@ -30,6 +30,8 @@ model RentalOption {
   description String? @db.Text
   isActive    Boolean @default(true)
 
+  inputType AddOnInputType @default(QUANTITY)
+
   carOptions CarOption[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)

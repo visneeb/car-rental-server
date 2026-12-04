@@ -1,4 +1,4 @@
-import { db } from "../../config/database";
+import { db, type Orm } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
 import { isRoleName } from "../auth/auth.types";
 import type { PublicUser } from "./user.types";
@@ -7,8 +7,9 @@ import type { UpdateMeInput } from "./user.validation";
 /* Loads a non-deleted user with profile and roles, or null. */
 export async function findPublicUser(
   userId: string,
+  t: Orm = db.orm.public,
 ): Promise<PublicUser | null> {
-  const user = await db.orm.public.User.where({ id: userId })
+  const user = await t.User.where({ id: userId })
     .where((u) => u.deletedAt.isNull())
     .include("profile")
     .include("userRoles", (userRoles) => userRoles.include("role"))

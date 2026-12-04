@@ -24,3 +24,17 @@ export const pageMeta = ({ page, pageSize }: Pagination, total: number) => ({
   total,
   totalPages: Math.ceil(total / pageSize),
 });
+
+// An instant with an explicit offset, e.g. "2026-12-05T10:00:00+07:00", so the time is never ambiguous.
+export const instantSchema = z.iso
+  .datetime({ offset: true })
+  .transform((s) => new Date(s));
+
+// For `.refine(...timeWindowRule)` on a query with optional `from` and `to` instants.
+export const timeWindowRule: [
+  (v: { from?: Date | undefined; to?: Date | undefined }) => boolean,
+  { message: string; path: string[] },
+] = [
+  (v) => !v.from || !v.to || v.from < v.to,
+  { message: "from must be before to", path: ["to"] },
+];

@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { paginationSchema } from "../../utils/schemas";
+import { instantSchema, paginationSchema } from "../../utils/schemas";
 import { BOOKING_STATUSES } from "./booking.types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RENTAL_DAYS = 30;
 const MAX_ADVANCE_DAYS = 365;
-
-// Instants with an explicit offset, e.g. "2026-12-05T10:00:00+07:00", so the time is never ambiguous.
-const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 
 const optionsSchema = z
   .array(
@@ -24,8 +21,8 @@ const optionsSchema = z
   );
 
 const rentalFields = {
-  pickupAt: instant,
-  returnAt: instant,
+  pickupAt: instantSchema,
+  returnAt: instantSchema,
   returnLocationId: z.uuid().optional(),
   options: optionsSchema,
 };

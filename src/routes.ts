@@ -3,7 +3,9 @@ import { authenticate } from "./middlewares/authenticate";
 import { auditRoutes } from "./modules/audit/audit.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { adminBookingRoutes } from "./modules/bookings/admin-booking.routes";
+import { bookingReportRoutes } from "./modules/bookings/booking-report.routes";
 import { bookingRoutes } from "./modules/bookings/booking.routes";
+import { guestBookingRoutes } from "./modules/bookings/guest-booking.routes";
 import {
   adminCarModelRoutes,
   adminCarRoutes,
@@ -22,6 +24,7 @@ import { userRoutes } from "./modules/users/user.routes";
 // No login needed.
 export const publicRoutes = Router();
 publicRoutes.use("/auth", authRoutes);
+publicRoutes.use("/auth", guestBookingRoutes);
 publicRoutes.use("/countries", countryRoutes);
 publicRoutes.use("/locations", locationRoutes);
 publicRoutes.use("/cars", carRoutes);
@@ -33,6 +36,7 @@ privateRoutes.use("/users", userRoutes);
 privateRoutes.use("/bookings", bookingRoutes);
 // /admin/*: each router checks its own permission.
 privateRoutes.use("/admin/bookings", adminBookingRoutes);
+privateRoutes.use("/admin/reports/bookings", bookingReportRoutes);
 privateRoutes.use("/admin/cars", adminCarRoutes);
 privateRoutes.use("/admin/car-models", adminCarModelRoutes);
 privateRoutes.use("/admin/countries", adminCountryRoutes);

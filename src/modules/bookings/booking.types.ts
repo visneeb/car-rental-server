@@ -50,3 +50,17 @@ export const BLOCKING_STATUSES: BookingStatus[] = [
   "APPROVED",
   "IN_PROGRESS",
 ];
+
+// Bookings that count as business: confirmed, on the road, or done.
+export const BOOKED_STATUSES: BookingStatus[] = [
+  "APPROVED",
+  "IN_PROGRESS",
+  "COMPLETED",
+];
+
+// Bookings that ended without a rental.
+export const LOST_STATUSES: BookingStatus[] = [
+  "REJECTED",
+  "CANCELLED",
+  "NO_SHOW",
+];

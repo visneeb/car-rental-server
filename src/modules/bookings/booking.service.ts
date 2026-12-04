@@ -170,62 +170,67 @@ const alreadyBooked = () =>
     "CAR_ALREADY_BOOKED",
   );
 
+/* Books inside the caller's transaction and returns the booking id. */
+export async function insertBooking(
+  t: Orm,
+  userId: string,
+  input: CreateBookingInput,
+) {
+  // Locking the car serializes bookings for it, so two requests can't both pass the overlap check.
+  const locked = await t.Car.where({ id: input.carId })
+    .select("id")
+    .forUpdate()
+    .first();
+  if (!locked) throw ApiError.notFound("Car not found", "CAR_NOT_FOUND");
+
+  const p = await priceRental(t, input.carId, input);
+  if (!p.available) throw alreadyBooked();
+
+  const user = await t.User.where({ id: userId }).include("profile").first();
+  if (!user?.profile)
+    throw ApiError.notFound("User profile not found", "USER_NOT_FOUND");
+
+  const { options, ...price } = p.price;
+  // shortcut: a booking-number collision (~1 in 10^9 per month) surfaces as a 500; add a retry if volume grows.
+  const booking = await t.Booking.create({
+    bookingNumber: newBookingNumber(),
+    userId,
+    carId: input.carId,
+    pickupLocationId: p.car.locationId,
+    returnLocationId: p.returnLocation.id,
+    pickupAt: input.pickupAt,
+    returnAt: input.returnAt,
+    timezone: p.timezone,
+    customerName: `${user.profile.firstName} ${user.profile.lastName}`,
+    customerEmail: user.email,
+    customerPhone: user.profile.phone,
+    driverLicenseNumber: input.driverLicenseNumber ?? null,
+    driverLicenseCountry: input.driverLicenseCountry ?? null,
+    status: "PENDING",
+    currencyCode: p.currencyCode,
+    ...price,
+    customerNote: input.customerNote ?? null,
+  });
+  for (const line of options)
+    await t.BookingOption.create({ bookingId: booking.id, ...line });
+  await t.BookingStatusHistory.create({
+    bookingId: booking.id,
+    fromStatus: null,
+    toStatus: "PENDING",
+    changedById: userId,
+  });
+  return booking.id;
+}
+
+// Backstop: the bookings_no_overlap constraint caught an overlap the car lock missed.
+export const asAlreadyBooked = (err: unknown) =>
+  isExclusionViolation(err, "bookings_no_overlap") ? alreadyBooked() : err;
+
 export async function createBooking(userId: string, input: CreateBookingInput) {
   const id = await db
-    .transaction(async (tx) => {
-      const t = tx.orm.public;
-      // Locking the car serializes bookings for it, so two requests can't both pass the overlap check.
-      const locked = await t.Car.where({ id: input.carId })
-        .select("id")
-        .forUpdate()
-        .first();
-      if (!locked) throw ApiError.notFound("Car not found", "CAR_NOT_FOUND");
-
-      const p = await priceRental(t, input.carId, input);
-      if (!p.available) throw alreadyBooked();
-
-      const user = await t.User.where({ id: userId })
-        .include("profile")
-        .first();
-      if (!user?.profile)
-        throw ApiError.notFound("User profile not found", "USER_NOT_FOUND");
-
-      const { options, ...price } = p.price;
-      // shortcut: a booking-number collision (~1 in 10^9 per month) surfaces as a 500; add a retry if volume grows.
-      const booking = await t.Booking.create({
-        bookingNumber: newBookingNumber(),
-        userId,
-        carId: input.carId,
-        pickupLocationId: p.car.locationId,
-        returnLocationId: p.returnLocation.id,
-        pickupAt: input.pickupAt,
-        returnAt: input.returnAt,
-        timezone: p.timezone,
-        customerName: `${user.profile.firstName} ${user.profile.lastName}`,
-        customerEmail: user.email,
-        customerPhone: user.profile.phone,
-        driverLicenseNumber: input.driverLicenseNumber ?? null,
-        driverLicenseCountry: input.driverLicenseCountry ?? null,
-        status: "PENDING",
-        currencyCode: p.currencyCode,
-        ...price,
-        customerNote: input.customerNote ?? null,
-      });
-      for (const line of options)
-        await t.BookingOption.create({ bookingId: booking.id, ...line });
-      await t.BookingStatusHistory.create({
-        bookingId: booking.id,
-        fromStatus: null,
-        toStatus: "PENDING",
-        changedById: userId,
-      });
-      return booking.id;
-    })
+    .transaction((tx) => insertBooking(tx.orm.public, userId, input))
     .catch((err: unknown) => {
-      // Backstop: the bookings_no_overlap constraint caught an overlap the lock above missed.
-      throw isExclusionViolation(err, "bookings_no_overlap")
-        ? alreadyBooked()
-        : err;
+      throw asAlreadyBooked(err);
     });
   return getBooking(userId, id);
 }
@@ -287,9 +292,13 @@ export const toBookingDto = ({ car, ...b }: BookingRow) => ({
   createdAt: b.createdAt,
 });
 
-export async function getBooking(userId: string, id: string) {
+export async function getBooking(
+  userId: string,
+  id: string,
+  t: Orm = db.orm.public,
+) {
   // Scoped to the owner: someone else's booking is a 404, not a 403, so ids can't be probed.
-  const b = await withDetails(db.orm.public).where({ id, userId }).first();
+  const b = await withDetails(t).where({ id, userId }).first();
   if (!b) throw ApiError.notFound("Booking not found", "BOOKING_NOT_FOUND");
   return toBookingDto(b);
 }

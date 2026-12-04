@@ -1,8 +1,10 @@
 import { z } from "zod";
-import { paginationSchema } from "../../utils/schemas";
+import {
+  instantSchema,
+  paginationSchema,
+  timeWindowRule,
+} from "../../utils/schemas";
 import { BOOKING_STATUSES } from "./booking.types";
-
-const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 
 export const adminBookingQuerySchema = paginationSchema
   .extend({
@@ -10,16 +12,13 @@ export const adminBookingQuerySchema = paginationSchema
     locationId: z.uuid().optional(), // pick-up branch
     userId: z.uuid().optional(), // the customer
     // Pick-up time window, e.g. "today's pick-ups".
-    from: instant.optional(),
-    to: instant.optional(),
+    from: instantSchema.optional(),
+    to: instantSchema.optional(),
     // Booking number or customer email, partial match.
     q: z.string().trim().min(2).max(100).optional(),
   })
   .strict()
-  .refine((v) => !v.from || !v.to || v.from < v.to, {
-    message: "from must be before to",
-    path: ["to"],
-  });
+  .refine(...timeWindowRule);
 
 export const adminNoteSchema = z.strictObject({
   adminNote: z.string().trim().max(2000).nullable(),

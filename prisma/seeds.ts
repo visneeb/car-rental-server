@@ -1,6 +1,7 @@
 // Sample data for local development. Wipes all app tables, then inserts fresh data.
 // Run: npm run db:seed
 import { db } from "../src/config/database";
+import type { AddOnInputType } from "../src/modules/add-ons/add-on.types";
 import {
   billablePeriod,
   fromCents,
@@ -722,6 +723,9 @@ const bookings: BookingSeed[] = [
 
 // ---------------------------------------------------------------- helpers
 
+const inputTypeFor = (o: { maxQuantity: number }): AddOnInputType =>
+  o.maxQuantity === 1 ? "CHECKBOX" : "QUANTITY";
+
 function localDateTime(
   [dayOffset, time]: [number, string],
   timeZone: string,
@@ -877,7 +881,7 @@ async function seed(tx: Tx) {
           code: o.code,
           name: o.name,
           description: o.description,
-          inputType: o.maxQuantity === 1 ? "CHECKBOX" : "QUANTITY",
+          inputType: inputTypeFor(o),
         })
       ).id,
     );
@@ -997,6 +1001,7 @@ async function seed(tx: Tx) {
       return {
         carOptionId: offered.id,
         name: def.name,
+        inputType: inputTypeFor(def),
         pricingUnit: def.unit,
         unitPrice: offered.price,
         quantity,

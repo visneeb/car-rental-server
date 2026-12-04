@@ -1,3 +1,4 @@
+import type { AddOnInputType } from "../add-ons/add-on.types";
 import { localParts } from "../../utils/date-time";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,6 +51,7 @@ export const fromCents = (cents: number): string => (cents / 100).toFixed(2);
 export interface QuoteOption {
   carOptionId: string;
   name: string;
+  inputType: AddOnInputType;
   pricingUnit: OptionPricingUnit;
   unitPrice: string;
   quantity: number;

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
-import { db } from "../../config/database";
+import { db, type Orm } from "../../config/database";
 import { env } from "../../config/env";
 import { ApiError, isUniqueViolation } from "../../utils/api-error";
 import { hashPassword, verifyPassword } from "../../utils/password";
@@ -61,15 +61,18 @@ export function verifyAccessToken(token: string): AuthUser | null {
 const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 
-async function startSession(userId: string): Promise<AuthSessionResult> {
-  const user = await findPublicUser(userId);
+export async function startSession(
+  userId: string,
+  t: Orm = db.orm.public,
+): Promise<AuthSessionResult> {
+  const user = await findPublicUser(userId, t);
   if (!user) throw ApiError.unauthorized();
 
   const refreshToken = randomBytes(32).toString("base64url");
   const refreshTokenExpiresAt = new Date(
     Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS,
   );
-  await db.orm.public.AuthSession.create({
+  await t.AuthSession.create({
     userId,
     refreshTokenHash: hashToken(refreshToken),
     expiresAt: refreshTokenExpiresAt,
@@ -94,43 +97,46 @@ function assertCanSignIn(user: { status: string; deletedAt: Date | null }) {
 
 // use cases
 
+/* Creates the rows of a customer account; the caller owns the transaction. */
+export async function createCustomer(
+  t: Orm,
+  input: RegisterInput,
+  passwordHash: string,
+) {
+  const role = await t.Role.where({ name: ROLES.CUSTOMER }).first();
+  if (!role)
+    throw new Error(`Role ${ROLES.CUSTOMER} is missing; run the database seed`);
+
+  const user = await t.User.create({ email: input.email });
+  await t.UserCredential.create({ userId: user.id, passwordHash });
+  await t.UserProfile.create({
+    userId: user.id,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    phone: input.phone ?? null,
+  });
+  await t.UserRole.create({ userId: user.id, roleId: role.id });
+  return user.id;
+}
+
+export const asEmailTaken = (err: unknown) =>
+  isUniqueViolation(err, "users_email_key")
+    ? ApiError.conflict(
+        "An account with this email already exists",
+        "EMAIL_TAKEN",
+      )
+    : err;
+
 /* Creates a customer account and signs it in. */
 export async function register(
   input: RegisterInput,
 ): Promise<AuthSessionResult> {
   const passwordHash = await hashPassword(input.password);
-
-  let userId: string;
-  try {
-    userId = await db.transaction(async (tx) => {
-      const t = tx.orm.public;
-      const role = await t.Role.where({ name: ROLES.CUSTOMER }).first();
-      if (!role)
-        throw new Error(
-          `Role ${ROLES.CUSTOMER} is missing; run the database seed`,
-        );
-
-      const user = await t.User.create({ email: input.email });
-      await t.UserCredential.create({ userId: user.id, passwordHash });
-      await t.UserProfile.create({
-        userId: user.id,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phone: input.phone ?? null,
-      });
-      await t.UserRole.create({ userId: user.id, roleId: role.id });
-      return user.id;
+  const userId = await db
+    .transaction((tx) => createCustomer(tx.orm.public, input, passwordHash))
+    .catch((err: unknown) => {
+      throw asEmailTaken(err);
     });
-  } catch (err) {
-    if (isUniqueViolation(err, "users_email_key")) {
-      throw ApiError.conflict(
-        "An account with this email already exists",
-        "EMAIL_TAKEN",
-      );
-    }
-    throw err;
-  }
-
   return startSession(userId);
 }
 

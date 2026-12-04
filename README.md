@@ -77,6 +77,7 @@ Base URL: `/api/v1`.
 | ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | POST   | `/auth/register`                                                                   | Create a customer account                                                                |
 | POST   | `/auth/login`                                                                      | Returns an access token and sets the refresh cookie                                      |
+| POST   | `/auth/register-and-book`                                                          | `{ account, booking }`: creates a customer and their first booking, or neither            |
 | POST   | `/auth/refresh`                                                                    | New access token; the refresh token is replaced on every use                             |
 | POST   | `/auth/logout`                                                                     | Revokes the session                                                                      |
 | GET    | `/countries`                                                                       | Active countries                                                                         |
@@ -104,6 +105,7 @@ Base URL: `/api/v1`.
 | GET                  | `/admin/bookings/:id`                                      | `bookings.manage` (adds the status history)                                                 |
 | PATCH                | `/admin/bookings/:id`                                      | `bookings.manage` (`{ "adminNote" }`)                                                       |
 | PATCH                | `/admin/bookings/:id/status`                               | `bookings.manage` (`{ "status", "reason"? }`)                                               |
+| GET                  | `/admin/reports/bookings?from=&to=`                        | `reports.view` (counts and amounts by status, month and pick-up location; period is by pick-up time)                    |
 | GET / POST           | `/admin/car-models`                                        | `cars.manage` (list; create with `rates: [{ currencyCode, hourlyRate, dailyRate }]`)        |
 | GET                  | `/admin/car-models/schema`                                 | `cars.manage`                                                                               |
 | GET / PATCH          | `/admin/car-models/:id`                                    | `cars.manage` (`rates` adds or replaces the listed currencies)                              |

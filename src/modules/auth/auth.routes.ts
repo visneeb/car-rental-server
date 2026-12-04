@@ -10,7 +10,7 @@ import {
 } from "./auth.validation";
 
 // Slows down password guessing and mass sign-ups from one IP.
-const credentialLimiter = createLimiter(
+export const credentialLimiter = createLimiter(
   15 * 60 * 1000,
   20,
   "Too many attempts. Please try again later.",

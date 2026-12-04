@@ -21,18 +21,19 @@ const refreshCookieOptions: CookieOptions = {
   path: "/api/v1/auth",
 };
 
-function sendSession(
+export function sendSession(
   res: Response,
   status: number,
   session: AuthSessionResult,
+  extra?: object,
 ) {
   res.cookie(REFRESH_COOKIE, session.refreshToken, {
     ...refreshCookieOptions,
     expires: session.refreshTokenExpiresAt,
   });
-  res
-    .status(status)
-    .json({ data: { accessToken: session.accessToken, user: session.user } });
+  res.status(status).json({
+    data: { accessToken: session.accessToken, user: session.user, ...extra },
+  });
 }
 
 const readRefreshCookie = (req: Request): string | undefined => {

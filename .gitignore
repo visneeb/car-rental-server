@@ -47,3 +47,6 @@ pgdata/
 # Database tools
 .dbeaver/
 .project
+
+# Tests stay local
+*.test.ts

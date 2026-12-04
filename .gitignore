@@ -38,6 +38,9 @@ Thumbs.db
 # Uploaded car photos
 uploads/
 
+# Migrations stay local: a fresh database is built from the contract (npm run db:setup)
+migrations/
+
 # Local database
 postgres_data/
 pgdata/

@@ -33,7 +33,7 @@ Other scripts: `npm test` runs the unit tests (no database needed), `npm run typ
 | Customer                | `somchai@example.com`, `yuki@example.com`, `emily@example.com`, `liam@example.com` | `Customer@123`   |
 | Customer (suspended)    | `mark@example.com`                                                                 | `Customer@123`   |
 
-The seed refuses to run when `NODE_ENV=production`.
+The seed refuses to run when `NODE_ENV=production`, or when `DATABASE_URL` points anywhere but this machine. `NODE_ENV` is required; the server won't start without it.
 
 ## Project structure
 

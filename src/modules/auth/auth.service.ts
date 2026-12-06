@@ -86,7 +86,10 @@ export async function startSession(
   };
 }
 
-function assertCanSignIn(user: { status: string; deletedAt: Date | null }) {
+export function assertCanSignIn(user: {
+  status: string;
+  deletedAt: Date | null;
+}) {
   if (user.deletedAt !== null || user.status !== "ACTIVE") {
     throw ApiError.forbidden(
       "This account is disabled. Please contact support.",

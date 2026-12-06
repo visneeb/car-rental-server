@@ -2,9 +2,8 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  // No default: a server that forgot it must not run with development settings (insecure cookie).
+  NODE_ENV: z.enum(["development", "test", "production"]),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.url(),
   // Comma-separated list of frontend origins allowed to call the API with cookies.

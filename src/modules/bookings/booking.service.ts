@@ -4,6 +4,7 @@ import { db, type Orm } from "../../config/database";
 import { ApiError, isExclusionViolation } from "../../utils/api-error";
 import { pageMeta } from "../../utils/schemas";
 import { maxQuantityFor } from "../add-ons/add-on.types";
+import { assertCanSignIn } from "../auth/auth.service";
 import {
   billablePeriod,
   MAX_AMOUNT_CENTS,
@@ -205,9 +206,12 @@ export async function insertBooking(
   const p = await priceRental(t, input.carId, input);
   if (!p.available) throw alreadyBooked();
 
+  // An access token outlives a suspension or deletion, so check now; the lock serializes with those changes.
+  await t.User.where({ id: userId }).select("id").forUpdate().first();
   const user = await t.User.where({ id: userId }).include("profile").first();
   if (!user?.profile)
     throw ApiError.notFound("User profile not found", "USER_NOT_FOUND");
+  assertCanSignIn(user);
 
   const { options, ...price } = p.price;
   // shortcut: a booking-number collision (~1 in 10^9 per month) surfaces as a 500; add a retry if volume grows.

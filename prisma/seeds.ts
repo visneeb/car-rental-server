@@ -1,6 +1,7 @@
 // Sample data for local development. Wipes all app tables, then inserts fresh data.
 // Run: npm run db:seed
 import { db } from "../src/config/database";
+import { env } from "../src/config/env";
 import type { AddOnInputType } from "../src/modules/add-ons/add-on.types";
 import {
   billablePeriod,
@@ -1101,8 +1102,15 @@ async function seed(tx: Tx) {
 }
 
 async function main() {
-  if (process.env["NODE_ENV"] === "production")
-    throw new Error("Refusing to seed: this script wipes all data.");
+  // The host check holds even when NODE_ENV is wrong on a real server pointing at a remote database.
+  const { hostname } = new URL(process.env["DATABASE_URL"]!);
+  if (
+    env.NODE_ENV === "production" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(hostname)
+  )
+    throw new Error(
+      "Refusing to seed: this script wipes all data and runs only against a local, non-production database.",
+    );
   const counts = await db.transaction(seed);
   console.log("Seeded:", counts);
   console.log(

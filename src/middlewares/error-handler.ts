@@ -39,6 +39,15 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  // Express and its parsers mark other client mistakes (bad URL encoding, charset) with a 4xx status.
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    res.status(status).json({
+      error: { code: "BAD_REQUEST", message: "The request could not be read" },
+    });
+    return;
+  }
+
   // Unknown errors: log the details, never send them to the client.
   console.error(err);
   res.status(500).json({

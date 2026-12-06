@@ -1010,11 +1010,12 @@ async function seed(tx: Tx) {
     });
     const { options: lines, ...price } = quote(period, car.rate, selected);
 
+    // Pending ones are made recent, or the server would expire them as soon as it starts.
+    const anHourAgo = Date.now() - 3600 * 1000;
     const createdAt = new Date(
-      Math.min(
-        pickupAt.getTime() - 3 * 24 * 3600 * 1000,
-        Date.now() - 3600 * 1000,
-      ),
+      b.status === "PENDING"
+        ? anHourAgo
+        : Math.min(pickupAt.getTime() - 3 * 24 * 3600 * 1000, anHourAgo),
     );
     const reviewedAt = new Date(createdAt.getTime() + 2 * 3600 * 1000);
     const reviewed = b.status !== "PENDING" && b.status !== "CANCELLED";

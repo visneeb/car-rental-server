@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { db } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
+import { currencyRegions } from "./currency-regions";
 
 // European Central Bank reference rates; no key, and nothing about our users is sent.
 const SOURCE = "https://api.frankfurter.dev/v1/latest?base=EUR";
@@ -56,3 +58,7 @@ export function createRateSource(
 }
 
 export const getRates = createRateSource();
+
+export async function getCurrencyRegions() {
+  return currencyRegions(await db.orm.public.Country.all());
+}

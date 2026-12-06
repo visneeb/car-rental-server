@@ -12,7 +12,8 @@ export const currencyCodeSchema = z
   .refine((c) => CURRENCIES.has(c), "Use a currency code like THB");
 
 export const paginationSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  // Capped so the row offset stays a number the database accepts.
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 

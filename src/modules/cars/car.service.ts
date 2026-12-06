@@ -2,6 +2,7 @@ import { and, or } from "@prisma/orm-postgres/orm-client";
 import { db } from "../../config/database";
 import { ApiError } from "../../utils/api-error";
 import { pageMeta } from "../../utils/schemas";
+import { maxQuantityFor } from "../add-ons/add-on.types";
 import { BLOCKING_STATUSES } from "../bookings/booking.types";
 import type { CarQuery } from "./car.validation";
 import { byName, primaryImage } from "./car-model.service";
@@ -82,6 +83,20 @@ function toCarSummary({ location, carModel, ...car }: CarRow) {
   };
 }
 
+// The same rules as the public list, so a country is offered only if it will show a car.
+// shortcut: loads every rentable car; query countries directly when the fleet reaches thousands.
+export async function citiesWithCars() {
+  const rows = await withSummary(rentable(), new Date()).all();
+  const byCountry = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const location = toCarSummary(row)?.location;
+    if (!location) continue;
+    const cities = byCountry.get(location.country.code) ?? new Set<string>();
+    byCountry.set(location.country.code, cities.add(location.city));
+  }
+  return byCountry;
+}
+
 export async function listCars(q: CarQuery) {
   const at = q.pickupAt ?? new Date();
   let query = rentable();
@@ -89,6 +104,8 @@ export async function listCars(q: CarQuery) {
     query = query.where((c) =>
       c.location.some((l) => l.country.some((co) => co.code.eq(q.country!))),
     );
+  const { city } = q;
+  if (city) query = query.where((c) => c.location.some((l) => l.city.eq(city)));
   if (q.locationId) query = query.where({ locationId: q.locationId });
   const { category, transmission, minSeats } = q;
   if (category)
@@ -143,7 +160,10 @@ export async function getCar(id: string) {
   if (!car || !summary)
     throw ApiError.notFound("Car not found", "CAR_NOT_FOUND");
 
-  const { options } = car;
+  // An offer priced in another currency (the car changed branch) cannot be booked, so hide it.
+  const options = car.options.filter(
+    (o) => o.currencyCode === summary.rate.currencyCode,
+  );
   return {
     ...summary,
     description: car.carModel!.description,
@@ -156,10 +176,11 @@ export async function getCar(id: string) {
       code: o.option!.code,
       name: o.option!.name,
       description: o.option!.description,
+      inputType: o.option!.inputType,
       pricingUnit: o.pricingUnit,
       price: o.price,
       currencyCode: o.currencyCode,
-      maxQuantity: o.maxQuantity,
+      maxQuantity: maxQuantityFor(o.option!.inputType, o.maxQuantity),
     })),
   };
 }

@@ -1,5 +1,9 @@
 import { Router } from "express";
 import { authenticate } from "./middlewares/authenticate";
+import {
+  adminAddOnRoutes,
+  carAddOnRoutes,
+} from "./modules/add-ons/add-on.routes";
 import { auditRoutes } from "./modules/audit/audit.routes";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { adminBookingRoutes } from "./modules/bookings/admin-booking.routes";
@@ -11,6 +15,7 @@ import {
   adminCarRoutes,
 } from "./modules/cars/admin-car.routes";
 import { carRoutes } from "./modules/cars/car.routes";
+import { exchangeRateRoutes } from "./modules/exchange-rates/exchange-rate.routes";
 import {
   adminCountryRoutes,
   adminLocationRoutes,
@@ -28,6 +33,7 @@ publicRoutes.use("/auth", guestBookingRoutes);
 publicRoutes.use("/countries", countryRoutes);
 publicRoutes.use("/locations", locationRoutes);
 publicRoutes.use("/cars", carRoutes);
+publicRoutes.use("/exchange-rates", exchangeRateRoutes);
 
 // Everything here requires a valid access token (req.user is set).
 export const privateRoutes = Router();
@@ -37,6 +43,8 @@ privateRoutes.use("/bookings", bookingRoutes);
 // /admin/*: each router checks its own permission.
 privateRoutes.use("/admin/bookings", adminBookingRoutes);
 privateRoutes.use("/admin/reports/bookings", bookingReportRoutes);
+privateRoutes.use("/admin/add-ons", adminAddOnRoutes);
+privateRoutes.use("/admin/cars/:id/add-ons", carAddOnRoutes);
 privateRoutes.use("/admin/cars", adminCarRoutes);
 privateRoutes.use("/admin/car-models", adminCarModelRoutes);
 privateRoutes.use("/admin/countries", adminCountryRoutes);

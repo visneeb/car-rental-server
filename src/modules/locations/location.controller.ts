@@ -2,13 +2,16 @@ import type { Request, Response } from "express";
 import { actorFrom } from "../audit/audit.service";
 import * as locationService from "./location.service";
 import type {
+  CountryQuery,
   CreateCountryInput,
   CreateLocationInput,
   LocationQuery,
 } from "./location.validation";
 
-export async function listCountries(_req: Request, res: Response) {
-  res.json({ data: await locationService.listCountries() });
+export async function listCountries(req: Request, res: Response) {
+  res.json({
+    data: await locationService.listCountries(req.query as CountryQuery),
+  });
 }
 
 export async function listLocations(req: Request, res: Response) {

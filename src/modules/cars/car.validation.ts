@@ -24,6 +24,7 @@ const instant = z.iso.datetime({ offset: true }).transform((s) => new Date(s));
 export const carQuerySchema = paginationSchema
   .extend({
     country: countryCodeSchema.optional(),
+    city: z.string().trim().min(1).max(100).optional(),
     locationId: z.uuid().optional(),
     category: z.enum(CAR_CATEGORIES).optional(),
     transmission: z.enum(TRANSMISSIONS).optional(),

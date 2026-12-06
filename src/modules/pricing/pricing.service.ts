@@ -46,6 +46,9 @@ export function optionUnits(
 
 export const toCents = (amount: string | number): number =>
   Math.round(Number(amount) * 100);
+// The largest amount a numeric(12,2) column holds.
+export const MAX_AMOUNT_CENTS = 999_999_999_999;
+
 export const fromCents = (cents: number): string => (cents / 100).toFixed(2);
 
 export interface QuoteOption {

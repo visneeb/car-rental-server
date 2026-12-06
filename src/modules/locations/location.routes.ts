@@ -4,13 +4,18 @@ import { validate } from "../../middlewares/validate";
 import { PERMISSIONS } from "../roles/role.types";
 import * as locationController from "./location.controller";
 import {
+  countryQuerySchema,
   createCountrySchema,
   createLocationSchema,
   locationQuerySchema,
 } from "./location.validation";
 
 export const countryRoutes = Router();
-countryRoutes.get("/", locationController.listCountries);
+countryRoutes.get(
+  "/",
+  validate({ query: countryQuerySchema }),
+  locationController.listCountries,
+);
 
 export const locationRoutes = Router();
 locationRoutes.get(

@@ -89,7 +89,7 @@ Base URL: `/api/v1`.
 | GET    | `/locations?country=TH`                                                                  | Active branches                                                                          |
 | GET    | `/cars?country=&city=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
 | GET    | `/cars/:id`                                                                              | Car details, images and add-on options                                                   |
-| GET    | `/exchange-rates`                                                                        | Daily ECB rates per EUR (from frankfurter.dev, cached), for price estimates only         |
+| GET    | `/exchange-rates`                                                                        | Daily ECB rates per EUR (frankfurter.dev, cached) and currency-guess tables              |
 | POST   | `/cars/:id/quote`                                                                        | Price breakdown and availability; stores nothing                                         |
 
 ### Logged in
@@ -197,6 +197,8 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
 
 ## Tests
+
+Test files (`*.test.ts`) stay on your machine: git ignores them, so a fresh clone has none.
 
 `npm test` runs unit tests for:
 

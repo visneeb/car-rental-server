@@ -7,6 +7,13 @@ export const countryCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z]{2}$/, "Use a 2-letter country code");
 
+// hasCars=true: only countries where a customer can find a car now.
+export const countryQuerySchema = z.strictObject({
+  hasCars: z.literal("true").optional(),
+});
+
+export type CountryQuery = z.infer<typeof countryQuerySchema>;
+
 export const locationQuerySchema = z.strictObject({
   country: countryCodeSchema.optional(),
 });

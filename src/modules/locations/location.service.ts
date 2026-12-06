@@ -1,17 +1,25 @@
 import { db } from "../../config/database";
 import { ApiError, isUniqueViolation } from "../../utils/api-error";
 import { audit, type Actor } from "../audit/audit.service";
+import { citiesWithCars } from "../cars/car.service";
 import type {
+  CountryQuery,
   CreateCountryInput,
   CreateLocationInput,
   LocationQuery,
 } from "./location.validation";
 
-export async function listCountries() {
-  return db.orm.public.Country.where({ isActive: true })
+export async function listCountries({ hasCars }: CountryQuery) {
+  const all = await db.orm.public.Country.where({ isActive: true })
     .select("code", "name", "currencyCode", "defaultTimezone")
     .orderBy((c) => c.name.asc())
     .all();
+  if (!hasCars) return all;
+  const cities = await citiesWithCars();
+  return all.flatMap((c) => {
+    const own = cities.get(c.code);
+    return own ? [{ ...c, cities: [...own].sort() }] : [];
+  });
 }
 
 export async function createCountry(actor: Actor, input: CreateCountryInput) {

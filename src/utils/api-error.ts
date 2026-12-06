@@ -14,6 +14,17 @@ export class ApiError extends Error {
     return new ApiError(400, code, message, details);
   }
 
+  /** Same shape as request validation, for rules only a service can check. */
+  static invalidField(
+    location: "params" | "query" | "body",
+    path: string,
+    message: string,
+  ) {
+    return new ApiError(400, "VALIDATION_ERROR", message, [
+      { location, path, message },
+    ]);
+  }
+
   static unauthorized(
     message = "Authentication required",
     code = "UNAUTHORIZED",
@@ -37,7 +48,11 @@ export class ApiError extends Error {
   }
 }
 
-function isConstraintError(sqlState: string, err: unknown, constraint?: string) {
+function isConstraintError(
+  sqlState: string,
+  err: unknown,
+  constraint?: string,
+) {
   if (typeof err !== "object" || err === null) return false;
   const e = err as { sqlState?: unknown; constraint?: unknown };
   return (

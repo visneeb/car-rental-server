@@ -45,13 +45,23 @@ export async function setRolePermissions(
       "ROLE_NOT_EDITABLE",
     );
 
+  // Anyone can register as a customer, so a permission here would be public.
+  if (roleName === ROLES.CUSTOMER && permissions.length > 0)
+    throw ApiError.badRequest(
+      "The customer role cannot have staff permissions",
+      undefined,
+      "ROLE_NOT_EDITABLE",
+    );
+
   await db.transaction(async (tx) => {
     const t = tx.orm.public;
     const role = await t.Role.where({ name: roleName })
       .include("rolePermissions")
       .first();
     if (!role) throw ApiError.notFound("Role not found", "ROLE_NOT_FOUND");
-    const before = role.rolePermissions.map((rp): string => rp.permission).sort();
+    const before = role.rolePermissions
+      .map((rp): string => rp.permission)
+      .sort();
     const after = [...new Set(permissions)].sort();
 
     await t.RolePermission.where({ roleId: role.id }).deleteAll();

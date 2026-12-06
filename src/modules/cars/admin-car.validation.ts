@@ -58,7 +58,10 @@ export const createCarModelSchema = z.strictObject({
   luggageCapacity: z.number().int().min(0).max(20).optional(),
   features: z.array(z.string().trim().min(1).max(50)).max(30).optional(),
   description: z.string().trim().min(1).max(5000).optional(),
-  imageUrl: z.url().max(500).optional(),
+  imageUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .optional(),
   rates,
 });
 

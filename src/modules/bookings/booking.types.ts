@@ -51,6 +51,10 @@ export const BLOCKING_STATUSES: BookingStatus[] = [
   "IN_PROGRESS",
 ];
 
+// A pending booking holds the car, so each customer gets few of them and unanswered ones lapse.
+export const MAX_PENDING_BOOKINGS = 3;
+export const PENDING_TTL_HOURS = 48;
+
 // Bookings that count as business: confirmed, on the road, or done.
 export const BOOKED_STATUSES: BookingStatus[] = [
   "APPROVED",

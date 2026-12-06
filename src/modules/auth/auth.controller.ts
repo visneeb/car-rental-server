@@ -1,7 +1,7 @@
 import type { CookieOptions, Request, Response } from "express";
 import { isProduction } from "../../config/env";
 import { ApiError } from "../../utils/api-error";
-import { actorFrom } from "../audit/audit.service";
+import { actorFrom, clientFrom } from "../audit/audit.service";
 import * as authService from "./auth.service";
 import type { AuthSessionResult } from "./auth.types";
 import type {
@@ -46,7 +46,11 @@ export async function register(req: Request, res: Response) {
 }
 
 export async function login(req: Request, res: Response) {
-  sendSession(res, 200, await authService.login(req.body as LoginInput));
+  sendSession(
+    res,
+    200,
+    await authService.login(req.body as LoginInput, clientFrom(req)),
+  );
 }
 
 export async function changePassword(req: Request, res: Response) {

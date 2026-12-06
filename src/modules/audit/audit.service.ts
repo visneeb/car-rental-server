@@ -4,13 +4,7 @@ import { pageMeta } from "../../utils/schemas";
 import type { AuditQuery } from "./audit.validation";
 
 export type AuditAction =
-  | "CREATE"
-  | "UPDATE"
-  | "DELETE"
-  | "APPROVE"
-  | "REJECT"
-  | "CANCEL"
-  | "LOGIN";
+  "CREATE" | "UPDATE" | "DELETE" | "APPROVE" | "REJECT" | "CANCEL" | "LOGIN";
 
 // Stored in a jsonb column, so values must already be JSON (convert Dates to ISO strings).
 type AuditValues = Record<
@@ -25,11 +19,15 @@ export interface Actor {
   userAgent: string | null;
 }
 
+export const clientFrom = (req: Request): Omit<Actor, "id"> => ({
+  ipAddress: req.ip ?? null,
+  userAgent: req.get("user-agent")?.slice(0, 500) ?? null,
+});
+
 // Routes calling this sit behind `authenticate`, so req.user is set.
 export const actorFrom = (req: Request): Actor => ({
   id: req.user!.id,
-  ipAddress: req.ip ?? null,
-  userAgent: req.get("user-agent")?.slice(0, 500) ?? null,
+  ...clientFrom(req),
 });
 
 /**
@@ -75,7 +73,9 @@ export async function listAuditLogs(q: AuditQuery) {
       .limit(q.pageSize)
       .offset((q.page - 1) * q.pageSize)
       .all(),
-    db.orm.public.AuditLog.where(filter).aggregate((a) => ({ total: a.count() })),
+    db.orm.public.AuditLog.where(filter).aggregate((a) => ({
+      total: a.count(),
+    })),
   ]);
   return {
     data: rows.map(({ actor, ...a }) => ({

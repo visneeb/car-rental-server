@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { env } from "../../config/env";
 import { UPLOAD_DIR } from "../../config/uploads";
 import { ApiError } from "../../utils/api-error";
 import { actorFrom } from "../audit/audit.service";
@@ -88,10 +89,11 @@ export async function uploadImage(req: Request, res: Response) {
   const name = `${randomUUID()}.${type.ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, name), file);
-  // shortcut: the host comes from the request; set trust proxy (or a PUBLIC_URL env) if the API sits behind a proxy.
-  res.status(201).json({
-    data: { url: `${req.protocol}://${req.get("host")}/uploads/${name}` },
-  });
+  // Not built from the Host header, which the client controls and this link is stored.
+  const base = env.PUBLIC_URL ?? `http://localhost:${env.PORT}`;
+  res
+    .status(201)
+    .json({ data: { url: new URL(`/uploads/${name}`, base).href } });
 }
 
 // The client builds its form checks from this, so limits live only in createCarSchema.

@@ -14,6 +14,8 @@ import {
 import {
   BLOCKING_STATUSES,
   canTransition,
+  MAX_PENDING_BOOKINGS,
+  PENDING_TTL_HOURS,
   type BookingStatus,
 } from "./booking.types";
 import type {
@@ -212,6 +214,16 @@ export async function insertBooking(
   if (!user?.profile)
     throw ApiError.notFound("User profile not found", "USER_NOT_FOUND");
   assertCanSignIn(user);
+  // The user lock above keeps parallel requests from all passing this count.
+  const { total: pending } = await t.Booking.where({
+    userId,
+    status: "PENDING",
+  }).aggregate((a) => ({ total: a.count() }));
+  if (pending >= MAX_PENDING_BOOKINGS)
+    throw ApiError.conflict(
+      `You already have ${MAX_PENDING_BOOKINGS} bookings waiting for approval; wait for a reply or cancel one`,
+      "TOO_MANY_PENDING_BOOKINGS",
+    );
 
   const { options, ...price } = p.price;
   // shortcut: a booking-number collision (~1 in 10^9 per month) surfaces as a 500; add a retry if volume grows.
@@ -344,6 +356,34 @@ export async function listBookings(userId: string, q: BookingQuery) {
     })),
   ]);
   return { data: rows.map(toBookingDto), meta: pageMeta(q, total) };
+}
+
+/* Cancels bookings nobody approved in time, which frees their cars. */
+export async function expirePendingBookings(now = new Date()) {
+  const cutoff = new Date(now.getTime() - PENDING_TTL_HOURS * 60 * 60 * 1000);
+  const stale = await db.orm.public.Booking.where({ status: "PENDING" })
+    .where((b) => b.createdAt.lt(cutoff))
+    .select("id")
+    .all();
+  const reason = `Not approved within ${PENDING_TTL_HOURS} hours`;
+  for (const { id } of stale)
+    await db.transaction(async (tx) => {
+      const t = tx.orm.public;
+      const b = await t.Booking.where({ id }).forUpdate().first();
+      if (b?.status !== "PENDING") return; // staff or the customer got there first
+      await t.Booking.where({ id }).update({
+        status: "CANCELLED",
+        cancelledAt: now,
+        cancellationReason: reason,
+      });
+      await t.BookingStatusHistory.create({
+        bookingId: id,
+        fromStatus: "PENDING",
+        toStatus: "CANCELLED",
+        changedById: null,
+        reason,
+      });
+    });
 }
 
 export async function updateStatusAsCustomer(

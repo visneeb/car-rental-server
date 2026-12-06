@@ -64,14 +64,14 @@ const hashToken = (token: string) =>
 export async function startSession(
   userId: string,
   t: Orm = db.orm.public,
+  expiresAt?: Date,
 ): Promise<AuthSessionResult> {
   const user = await findPublicUser(userId, t);
   if (!user) throw ApiError.unauthorized();
 
   const refreshToken = randomBytes(32).toString("base64url");
-  const refreshTokenExpiresAt = new Date(
-    Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS,
-  );
+  const refreshTokenExpiresAt =
+    expiresAt ?? new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS);
   await t.AuthSession.create({
     userId,
     refreshTokenHash: hashToken(refreshToken),
@@ -146,7 +146,10 @@ export async function register(
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
 let dummyPasswordHash: Promise<string> | undefined;
 
-export async function login(input: LoginInput): Promise<AuthSessionResult> {
+export async function login(
+  input: LoginInput,
+  client: Omit<Actor, "id">,
+): Promise<AuthSessionResult> {
   const user = await db.orm.public.User.where({ email: input.email })
     .include("credential")
     .first();
@@ -157,6 +160,10 @@ export async function login(input: LoginInput): Promise<AuthSessionResult> {
   const passwordOk = await verifyPassword(input.password, storedHash);
 
   if (!user || !user.credential || !passwordOk) {
+    // The account id, not the typed email, keeps personal data out of the log.
+    console.warn(
+      `Failed login from ${client.ipAddress} user=${user?.id ?? "unknown"}`,
+    );
     throw ApiError.unauthorized(
       "Invalid email or password",
       "INVALID_CREDENTIALS",
@@ -167,6 +174,11 @@ export async function login(input: LoginInput): Promise<AuthSessionResult> {
   await db.orm.public.User.where({ id: user.id }).update({
     lastLoginAt: new Date(),
   });
+  await audit(
+    db.orm.public,
+    { id: user.id, ...client },
+    { action: "LOGIN", entityType: "User", entityId: user.id },
+  );
   return startSession(user.id);
 }
 
@@ -238,7 +250,6 @@ export async function refresh(
   assertCanSignIn(session.user);
 
   // Within the grace window the token is already revoked; the caller just gets its own new session.
-  // shortcut: a token revoked by logout is also accepted for 10s, tighten with a revoke reason if that matters.
   if (rotatedAt === null) {
     // Conditional revoke: if two requests race with the same token, only one wins.
     // Losing the race is fine: the winner just rotated it, so this caller is in the grace case.
@@ -248,7 +259,8 @@ export async function refresh(
       .updateAll({ revokedAt: now });
   }
 
-  return startSession(session.userId);
+  // Same expiry as the first sign-in, so rotation cannot keep a session alive forever.
+  return startSession(session.userId, db.orm.public, session.expiresAt);
 }
 
 export async function logout(refreshToken: string | undefined): Promise<void> {
@@ -257,5 +269,5 @@ export async function logout(refreshToken: string | undefined): Promise<void> {
     refreshTokenHash: hashToken(refreshToken),
   })
     .where((s) => s.revokedAt.isNull())
-    .updateAll({ revokedAt: new Date() });
+    .deleteAll(); // deleted, not revoked: the rotation grace period must not revive it
 }

@@ -151,6 +151,7 @@ PENDING ──► APPROVED ──► IN_PROGRESS ──► COMPLETED
 
 - **One source of rules:** the allowed changes live in `src/modules/bookings/booking.types.ts`, and the customer and admin endpoints both check them.
 - **Customers** can only cancel, and only before pick-up.
+- **Pending limit:** a customer may have 3 bookings waiting for approval. One not approved within 48 hours is cancelled automatically (checked every 10 minutes).
 - **History:** every change adds a status-history row.
 
 ### Pricing
@@ -173,10 +174,12 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
   - **Roles:** each user has one or more, e.g. `SUPER_ADMIN`, `ADMIN`, `CUSTOMER`.
   - **Permissions:** each admin route checks one (e.g. `bookings.manage`), read from the database on every request, so a change applies immediately.
   - **Super admin** passes every check, and only the super admin can change role permissions and decide who is an admin.
-  - **Account changes:** nobody can change their own account or a super admin's. Suspending or deactivating signs the user out; an access token already issued lasts until it expires (15 minutes by default).
+  - **Account changes:** nobody can change their own account or a super admin's. Suspending or deactivating signs the user out. Staff routes and new bookings check the account at once; elsewhere an access token already issued lasts until it expires (15 minutes by default).
 - **Validation:** every request's params, query and body go through Zod schemas that reject unknown fields. A client therefore cannot send its own `totalAmount`, `status` or `userId`. Malformed ids get a 400 before reaching the database.
 - **Data exposure:** customers only see their own bookings; someone else's returns 404, so ids can't be probed. The public car view hides the licence plate and mileage.
-- **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and a limit of 20 login or register attempts per 15 minutes per IP.
+- **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and a limit of 20 login or register attempts per 15 minutes per IP, plus 10 failed logins per account. Behind a reverse proxy set `TRUST_PROXY` and `PUBLIC_URL`.
+- **Sessions:** a sign-in lasts at most 30 days, however often it is refreshed. Successful logins are in the audit log.
+- **Known limit:** email addresses are not verified and there is no password reset; both need an email service.
 - **Audit log:** admin actions are written to `audit_logs` with before and after values, actor, IP address and browser. The entry is written in the same transaction as the change.
 
 ## Database design
@@ -192,7 +195,7 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
   2. The `bookings_no_overlap` exclusion constraint makes PostgreSQL itself reject an active booking (PENDING, APPROVED, IN_PROGRESS) whose `[pickupAt, returnAt)` range overlaps another for the same car. It holds even for code or SQL that skips the app. Another constraint, `bookings_return_after_pickup`, requires return to be after pick-up.
 - **Why those constraints are hand-written:** the schema format in use can't declare them, so `prisma/constraints.ts` adds them when the database is seeded.
   - Keep their status list in sync with `BLOCKING_STATUSES` in `booking.types.ts`.
-  - No migrations are committed. A database that is never seeded (such as production) does not get these constraints, and `prisma db update` can drop them; run the seed again afterwards on a development database.
+  - No migrations are committed. A database that is never seeded (such as production) needs `npm run db:constraints`, and so does any database after `prisma db update`, which can drop them. It deletes no data.
 - **Permission keys are defined in code** (`src/modules/roles/role.types.ts`). `role_permissions.permission` therefore has no foreign key: the code is the list of valid keys, and the API rejects unknown ones.
 - **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
 

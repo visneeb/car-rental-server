@@ -6,6 +6,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]),
   PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.url(),
+  // Number of reverse proxies in front of the API, so rate limits and logs see the client's IP.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  // Where browsers reach this API; used in uploaded photo links.
+  PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
   // Comma-separated list of frontend origins allowed to call the API with cookies.
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   JWT_ACCESS_SECRET: z

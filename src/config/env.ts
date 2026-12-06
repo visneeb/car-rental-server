@@ -23,7 +23,18 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// The example secret is public, so anyone could sign their own tokens with it.
+const checkedSchema = envSchema.refine(
+  (e) =>
+    e.NODE_ENV !== "production" ||
+    !e.JWT_ACCESS_SECRET.startsWith("change-me"),
+  {
+    message: "Replace the example JWT_ACCESS_SECRET before running in production",
+    path: ["JWT_ACCESS_SECRET"],
+  },
+);
+
+const parsed = checkedSchema.safeParse(process.env);
 if (!parsed.success) {
   console.error(
     "Invalid environment variables:\n" + z.prettifyError(parsed.error),

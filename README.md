@@ -14,7 +14,7 @@ Requirements: Node.js 22.18+, 24.11+ or 26+, and Docker.
 git clone https://github.com/visneeb/car-rental-server.git
 cd car-rental-server
 cp .env.example .env          # then set JWT_ACCESS_SECRET to a random 32+ character string
-docker compose up -d          # PostgreSQL on localhost:5433
+docker compose up -d --wait   # PostgreSQL on localhost:5433
 npm install
 npm run db:setup              # empty database: creates the schema, then seeds it
 npm run dev                   # http://localhost:4000, health check at /health

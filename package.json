@@ -25,6 +25,7 @@
     "db:setup": "prisma db init && npm run db:seed",
     "db:seed": "tsx prisma/seeds.ts",
     "db:constraints": "tsx prisma/apply-constraints.ts",
+    "db:update": "prisma db update && npm run db:constraints",
     "test": "tsx --test src/**/*.test.ts",
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch src/server.ts"

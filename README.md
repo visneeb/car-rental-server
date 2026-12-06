@@ -197,10 +197,12 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **No double booking, enforced twice:**
   1. Creating a booking locks the car's row, then checks for overlapping bookings.
   2. The `bookings_no_overlap` exclusion constraint makes PostgreSQL itself reject an active booking (PENDING, APPROVED, IN_PROGRESS) whose `[pickupAt, returnAt)` range overlaps another for the same car. It holds even for code or SQL that skips the app. Another constraint, `bookings_return_after_pickup`, requires return to be after pick-up.
-- **Why those constraints are hand-written:** the schema format in use can't declare them, so `prisma/constraints.ts` adds them when the database is seeded.
-  - Keep their status list in sync with `BLOCKING_STATUSES` in `booking.types.ts`.
-  - No migrations are committed. A database that is never seeded (such as production) needs `npm run db:constraints`, and so does any database after `prisma db update`, which can drop them. It deletes no data.
-- **Permission keys are defined in code** (`src/modules/roles/role.types.ts`). `role_permissions.permission` therefore has no foreign key: the code is the list of valid keys, and the API rejects unknown ones.
+- **Hand-written constraints:** the schema format can't declare `bookings_no_overlap` or `bookings_return_after_pickup`, so they live in `prisma/constraints.ts`.
+  - **Added by:** `npm run db:seed` (local only, wipes data) or `npm run db:constraints` (keeps data).
+  - **Run `npm run db:constraints`** on any database that isn't seeded, such as production. To change an existing schema use `npm run db:update`: it runs `prisma db update`, which can drop the constraints, and then adds them back. No migrations are committed, so nothing else restores them.
+  - **If it fails:** existing bookings may already break a rule, such as two active bookings overlapping on one car. Fix those rows and run `npm run db:constraints` again. The database user also needs permission to create the `btree_gist` extension.
+  - **When changing `BLOCKING_STATUSES`** in `booking.types.ts`, update the status list in `constraints.ts` too, then run `npm run db:constraints`.
+- **Permission keys** are defined in `src/modules/roles/role.types.ts`, so `role_permissions.permission` has no foreign key. The API rejects unknown keys and ignores any already stored. The `CUSTOMER` role can't be given permissions.
 - **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
 
 ## Not built yet

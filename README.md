@@ -8,7 +8,7 @@ Web client: [car-rental-client](https://github.com/visneeb/car-rental-client).
 
 ## Quick start
 
-Requirements: Node.js 22+ and Docker.
+Requirements: Node.js 22.18+, 24.11+ or 26+, and Docker.
 
 ```bash
 git clone https://github.com/visneeb/car-rental-server.git
@@ -20,7 +20,7 @@ npm run db:setup              # empty database: creates the schema, then seeds i
 npm run dev                   # http://localhost:4000, health check at /health
 ```
 
-`npm run db:seed` alone reloads the sample data and **wipes every table first**. After a schema change, start from an empty database (this deletes all local data):
+`npm run db:seed` alone reloads the sample data and **wipes every table first**. After a schema change, `npm run db:update` keeps your data. To start over instead (this deletes all local data):
 
 ```bash
 docker compose down -v && docker compose up -d --wait && npm run db:setup
@@ -37,6 +37,8 @@ docker compose down -v && docker compose up -d --wait && npm run db:setup
 | Customer                | `somchai@example.com`, `yuki@example.com`, `emily@example.com`, `liam@example.com` | `Customer@123`   |
 | Customer (suspended)    | `mark@example.com`                                                                 | `Customer@123`   |
 
+Seeded pending bookings are cancelled after 48 hours; run `npm run db:seed` to restore them.
+
 The seed refuses to run when `NODE_ENV=production`, or when `DATABASE_URL` points anywhere but this machine. `NODE_ENV` is required; the server won't start without it.
 
 ## Project structure
@@ -45,8 +47,10 @@ The seed refuses to run when `NODE_ENV=production`, or when `DATABASE_URL` point
 prisma/
   models/*.prisma        data model, one file per area
   seeds.ts               development data
-  constraints.ts         booking constraints, added by the seed
+  constraints.ts         booking constraints
+  apply-constraints.ts   adds them without wiping data
 src/
+  server.ts              starts the app and expires old pending bookings
   app.ts                 Express setup: security headers, CORS, body limit, error handler
   routes.ts              public vs private (login required) route groups
   config/                validated env vars, database client
@@ -56,6 +60,7 @@ src/
     *.controller.ts        HTTP in/out only
     *.service.ts           business rules and queries
     *.validation.ts        Zod schemas for params, query and body
+  types/                 type declarations
   utils/                 errors, passwords, time zones, shared schemas
 ```
 
@@ -71,9 +76,10 @@ Base URL: `/api/v1`.
 - **Errors:** `{ "error": { "code", "message", "details"? } }`, with a stable `code` such as `VALIDATION_ERROR`, `CAR_ALREADY_BOOKED` or `INVALID_STATUS_TRANSITION`.
   - 400: invalid input
   - 401: not logged in
-  - 403: missing permission
+  - 403: missing permission or disabled account
   - 404: not found, including other users' bookings
   - 409: conflicts with current state
+  - 429: too many requests
 - **Auth:** send `Authorization: Bearer <accessToken>`. The access token lasts 15 minutes. `POST /auth/refresh` issues a new one from the refresh cookie.
 - **Dates:** send ISO 8601 with an offset, e.g. `2027-01-10T10:00:00+07:00`. Responses are in UTC. A booking also returns its branch `timezone` for local display.
 - **Money:** decimal strings, e.g. `"1900.00"`, with a `currencyCode`.
@@ -181,10 +187,10 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
   - **Account changes:** nobody can change their own account or a super admin's. Suspending or deactivating signs the user out. Staff routes and new bookings check the account at once; elsewhere an access token already issued lasts until it expires (15 minutes by default).
 - **Validation:** every request's params, query and body go through Zod schemas that reject unknown fields. A client therefore cannot send its own `totalAmount`, `status` or `userId`. Malformed ids get a 400 before reaching the database.
 - **Data exposure:** customers only see their own bookings; someone else's returns 404, so ids can't be probed. The public car view hides the licence plate and mileage.
-- **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and a limit of 20 login or register attempts per 15 minutes per IP, plus 10 failed logins per account. Behind a reverse proxy set `TRUST_PROXY` and `PUBLIC_URL`.
+- **Hardening:** security headers (helmet), a CORS allowlist, a 100 kb body limit, and rate limits per 15 minutes: 600 requests per IP overall, 20 per IP for sign-in, sign-up and password change, and 10 failed logins per account. Behind a reverse proxy set `TRUST_PROXY` and `PUBLIC_URL`.
 - **Sessions:** a sign-in lasts at most 30 days, however often it is refreshed. Successful logins are in the audit log.
 - **Known limit:** email addresses are not verified and there is no password reset; both need an email service.
-- **Audit log:** admin actions are written to `audit_logs` with before and after values, actor, IP address and browser. The entry is written in the same transaction as the change.
+- **Audit log:** admin actions, password changes and logins are written to `audit_logs` with actor, IP address and browser, plus before and after values where something changed. Changes are recorded in the same transaction.
 
 ## Database design
 

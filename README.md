@@ -2,6 +2,8 @@
 
 REST API for a multi-country car rental service. Customers browse cars, get a price and book. Staff approve bookings and run the branches. A super admin decides which staff role may do what.
 
+Web client: [car-rental-client](https://github.com/visneeb/car-rental-client).
+
 **Stack:** Node.js · TypeScript · Express 5 · PostgreSQL 17 · Prisma ORM 8 · Zod
 
 ## Quick start
@@ -9,6 +11,8 @@ REST API for a multi-country car rental service. Customers browse cars, get a pr
 Requirements: Node.js 22+ and Docker.
 
 ```bash
+git clone https://github.com/visneeb/car-rental-server.git
+cd car-rental-server
 cp .env.example .env          # then set JWT_ACCESS_SECRET to a random 32+ character string
 docker compose up -d          # PostgreSQL on localhost:5433
 npm install
@@ -22,7 +26,7 @@ npm run dev                   # http://localhost:4000, health check at /health
 docker compose down -v && docker compose up -d --wait && npm run db:setup
 ```
 
-Other scripts: `npm test` runs the unit tests (no database needed), `npm run typecheck` checks types.
+`npm run typecheck` checks types.
 
 ### Seed accounts (development only)
 
@@ -52,11 +56,10 @@ src/
     *.controller.ts        HTTP in/out only
     *.service.ts           business rules and queries
     *.validation.ts        Zod schemas for params, query and body
-    *.test.ts              unit tests
   utils/                 errors, passwords, time zones, shared schemas
 ```
 
-Modules: `auth`, `users`, `locations`, `cars`, `bookings` (customer and admin), `pricing`, `roles`, `audit`.
+Modules: `auth`, `users`, `locations`, `cars`, `add-ons`, `bookings` (customer, guest, admin and reports), `pricing`, `exchange-rates`, `roles`, `audit`.
 
 ## API
 
@@ -88,6 +91,7 @@ Base URL: `/api/v1`.
 | GET    | `/countries`                                                                             | Active countries (`?hasCars=true`: only with cars, plus `cities`)                        |
 | GET    | `/locations?country=TH`                                                                  | Active branches                                                                          |
 | GET    | `/cars?country=&city=&locationId=&category=&transmission=&minSeats=&pickupAt=&returnAt=` | Cars that can be rented. With both dates, cars already booked in that window are hidden. |
+| GET    | `/cars/options`                                                                          | Choices for the car filters and forms                                                    |
 | GET    | `/cars/:id`                                                                              | Car details, images and add-on options                                                   |
 | GET    | `/exchange-rates`                                                                        | Daily ECB rates per EUR (frankfurter.dev, cached) and currency-guess tables              |
 | POST   | `/cars/:id/quote`                                                                        | Price breakdown and availability; stores nothing                                         |
@@ -199,20 +203,8 @@ Add-ons are charged per booking, per started day or per hour. All sums are done 
 - **Permission keys are defined in code** (`src/modules/roles/role.types.ts`). `role_permissions.permission` therefore has no foreign key: the code is the list of valid keys, and the API rejects unknown ones.
 - **Indexes** match the queries: availability `(carId, pickupAt, returnAt)`, a customer's bookings `(userId, createdAt)`, the admin queue `(status, createdAt)`, and the audit trail `(entityType, entityId)`.
 
-## Tests
-
-Test files (`*.test.ts`) stay on your machine: git ignores them, so a fresh clone has none.
-
-`npm test` runs unit tests for:
-
-- **Pricing:** day and hour rules, timezones, exact cents.
-- **Status rules:** every pair of statuses.
-- **Request validation:** past dates, over-long rentals, client-sent prices.
-- **Timezone conversion:** including daylight-saving time.
-
-The database constraints and endpoints have been checked by hand. There are no automated integration tests yet.
-
 ## Not built yet
 
-- **Admin management** of add-ons, and creating or editing users. The planned permissions already exist: `pricing.manage`, `users.manage`.
-- **Reports**, **payments**, **discounts and tax** (always `0.00` for now), **image upload** (images are URLs), and **email notifications**.
+- **Admin management** of users is limited to status, admin rights and deletion; staff can't create or edit accounts.
+- **Payments**, **discounts and tax** (always `0.00` for now) and **email notifications**.
+- **Shared file storage:** uploaded car photos are kept on the server's local disk (`uploads/`).

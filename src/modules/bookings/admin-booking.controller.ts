@@ -15,6 +15,16 @@ export async function listBookings(req: Request, res: Response) {
   );
 }
 
+export async function previewLateFee(req: Request, res: Response) {
+  const { returnedAt } = req.query as unknown as { returnedAt: Date };
+  res.json({
+    data: await adminBookingService.previewLateFee(
+      req.params["id"] as string,
+      returnedAt,
+    ),
+  });
+}
+
 export async function getBooking(req: Request, res: Response) {
   res.json({
     data: await adminBookingService.getBooking(req.params["id"] as string),

@@ -8,6 +8,7 @@ import {
   adminBookingQuerySchema,
   adminNoteSchema,
   adminStatusSchema,
+  lateFeeQuerySchema,
 } from "./admin-booking.validation";
 
 // Mounted at /admin/bookings; every route needs bookings.manage.
@@ -19,6 +20,11 @@ adminBookingRoutes.get(
   "/",
   validate({ query: adminBookingQuerySchema }),
   adminBookingController.listBookings,
+);
+adminBookingRoutes.get(
+  "/:id/late-fee",
+  validate({ params: idParamsSchema, query: lateFeeQuerySchema }),
+  adminBookingController.previewLateFee,
 );
 adminBookingRoutes.get(
   "/:id",

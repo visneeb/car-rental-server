@@ -10,7 +10,7 @@ const optionsSchema = z
   .array(
     z.strictObject({
       carOptionId: z.uuid(),
-      quantity: z.number().int().min(1).max(10),
+      quantity: z.number().int().min(1).max(10).default(1), // a tick box sends none
     }),
   )
   .max(20)

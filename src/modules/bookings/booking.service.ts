@@ -3,7 +3,13 @@ import { and, or } from "@prisma/orm-postgres/orm-client";
 import { db, type Orm } from "../../config/database";
 import { ApiError, isExclusionViolation } from "../../utils/api-error";
 import { pageMeta } from "../../utils/schemas";
-import { billablePeriod, quote } from "../pricing/pricing.service";
+import { maxQuantityFor } from "../add-ons/add-on.types";
+import {
+  billablePeriod,
+  MAX_AMOUNT_CENTS,
+  quote,
+  toCents,
+} from "../pricing/pricing.service";
 import {
   BLOCKING_STATUSES,
   canTransition,
@@ -88,15 +94,17 @@ async function priceRental(t: Orm, carId: string, input: QuoteInput) {
         { carOptionId },
         "INVALID_OPTION",
       );
-    if (quantity > o.maxQuantity)
+    const max = maxQuantityFor(o.option.inputType, o.maxQuantity);
+    if (quantity > max)
       throw ApiError.badRequest(
-        `At most ${o.maxQuantity} of ${o.option.name} allowed`,
+        `At most ${max} of ${o.option.name} allowed`,
         { carOptionId },
         "INVALID_OPTION",
       );
     return {
       carOptionId,
       name: o.option.name,
+      inputType: o.option.inputType,
       pricingUnit: o.pricingUnit,
       unitPrice: o.price,
       quantity,
@@ -115,6 +123,17 @@ async function priceRental(t: Orm, carId: string, input: QuoteInput) {
     .first();
 
   const timezone = location.timezone;
+  const price = quote(
+    billablePeriod(pickupAt, returnAt, timezone),
+    rate,
+    options,
+  );
+  // Every other amount is part of the total, so this covers them all.
+  if (toCents(price.totalAmount) > MAX_AMOUNT_CENTS)
+    throw ApiError.conflict(
+      "The total is too large to book; choose fewer add-ons or a shorter period",
+      "AMOUNT_TOO_LARGE",
+    );
   return {
     car,
     pickupLocation: location,
@@ -122,7 +141,7 @@ async function priceRental(t: Orm, carId: string, input: QuoteInput) {
     timezone,
     currencyCode: rate.currencyCode,
     available: !overlapping,
-    price: quote(billablePeriod(pickupAt, returnAt, timezone), rate, options),
+    price,
   };
 }
 
@@ -274,7 +293,9 @@ export const toBookingDto = ({ car, ...b }: BookingRow) => ({
   billedDays: b.billedDays,
   billedHours: b.billedHours,
   options: b.options.map((o) => ({
+    carOptionId: o.carOptionId, // null once the offer is gone; the rest is the saved copy
     name: o.name,
+    inputType: o.inputType,
     pricingUnit: o.pricingUnit,
     unitPrice: o.unitPrice,
     quantity: o.quantity,
@@ -285,6 +306,8 @@ export const toBookingDto = ({ car, ...b }: BookingRow) => ({
   discountAmount: b.discountAmount,
   taxAmount: b.taxAmount,
   totalAmount: b.totalAmount,
+  actualReturnAt: b.actualReturnAt,
+  lateFee: b.lateFee,
   customerNote: b.customerNote,
   rejectionReason: b.rejectionReason,
   cancellationReason: b.cancellationReason,

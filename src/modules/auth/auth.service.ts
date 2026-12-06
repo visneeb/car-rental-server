@@ -179,10 +179,10 @@ export async function changePassword(
   assertCanSignIn(user);
   // 400, not 401: the caller is signed in, and a 401 would make clients refresh and retry.
   if (!(await verifyPassword(currentPassword, user.credential.passwordHash)))
-    throw ApiError.badRequest(
+    throw ApiError.invalidField(
+      "body",
+      "currentPassword",
       "Current password is incorrect",
-      [{ path: "currentPassword", message: "Current password is incorrect" }],
-      "VALIDATION_ERROR",
     );
 
   const passwordHash = await hashPassword(newPassword);

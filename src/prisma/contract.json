@@ -24,16 +24,20 @@
       "model": "Booking",
       "namespace": "public"
     },
-    "car_images": {
-      "model": "CarImage",
+    "car_model_images": {
+      "model": "CarModelImage",
+      "namespace": "public"
+    },
+    "car_model_rates": {
+      "model": "CarModelRate",
+      "namespace": "public"
+    },
+    "car_models": {
+      "model": "CarModel",
       "namespace": "public"
     },
     "car_options": {
       "model": "CarOption",
-      "namespace": "public"
-    },
-    "car_rates": {
-      "model": "CarRate",
       "namespace": "public"
     },
     "cars": {
@@ -50,6 +54,10 @@
     },
     "rental_options": {
       "model": "RentalOption",
+      "namespace": "public"
+    },
+    "role_permissions": {
+      "model": "RolePermission",
       "namespace": "public"
     },
     "roles": {
@@ -312,6 +320,16 @@
           },
           "Booking": {
             "fields": {
+              "actualReturnAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "adminNote": {
                 "nullable": true,
                 "type": {
@@ -482,6 +500,28 @@
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "lateFee": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "lateFeeSuggested": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 }
               },
               "optionsAmount": {
@@ -738,6 +778,9 @@
             },
             "storage": {
               "fields": {
+                "actualReturnAt": {
+                  "column": "actualReturnAt"
+                },
                 "adminNote": {
                   "column": "adminNote"
                 },
@@ -794,6 +837,12 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "lateFee": {
+                  "column": "lateFee"
+                },
+                "lateFeeSuggested": {
+                  "column": "lateFeeSuggested"
                 },
                 "optionsAmount": {
                   "column": "optionsAmount"
@@ -866,6 +915,16 @@
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "inputType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "AddOnInputType"
+                  }
                 }
               },
               "name": {
@@ -962,6 +1021,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "inputType": {
+                  "column": "inputType"
                 },
                 "name": {
                   "column": "name"
@@ -1108,26 +1170,6 @@
           },
           "Car": {
             "fields": {
-              "brand": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 50
-                  }
-                }
-              },
-              "category": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/enum@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "typeName": "CarCategory"
-                  }
-                }
-              },
               "color": {
                 "nullable": true,
                 "type": {
@@ -1150,6 +1192,198 @@
               },
               "deletedAt": {
                 "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "licensePlate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
+                }
+              },
+              "locationId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "mileageKm": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "modelId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "CarStatus"
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "bookings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "carId"
+                  ]
+                },
+                "to": {
+                  "model": "Booking",
+                  "namespace": "public"
+                }
+              },
+              "carModel": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "modelId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CarModel",
+                  "namespace": "public"
+                }
+              },
+              "location": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "locationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Location",
+                  "namespace": "public"
+                }
+              },
+              "options": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "carId"
+                  ]
+                },
+                "to": {
+                  "model": "CarOption",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "color": {
+                  "column": "color"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "deletedAt": {
+                  "column": "deletedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "licensePlate": {
+                  "column": "licensePlate"
+                },
+                "locationId": {
+                  "column": "locationId"
+                },
+                "mileageKm": {
+                  "column": "mileageKm"
+                },
+                "modelId": {
+                  "column": "modelId"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "cars"
+            }
+          },
+          "CarModel": {
+            "fields": {
+              "brand": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 50
+                  }
+                }
+              },
+              "category": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "CarCategory"
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
                 "type": {
                   "codecId": "pg/timestamptz-date@1",
                   "kind": "scalar",
@@ -1199,34 +1433,10 @@
                   "kind": "scalar"
                 }
               },
-              "licensePlate": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 20
-                  }
-                }
-              },
-              "locationId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
               "luggageCapacity": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int2@1",
-                  "kind": "scalar"
-                }
-              },
-              "mileageKm": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               },
@@ -1245,16 +1455,6 @@
                 "type": {
                   "codecId": "pg/int2@1",
                   "kind": "scalar"
-                }
-              },
-              "status": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/enum@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "typeName": "CarStatus"
-                  }
                 }
               },
               "transmission": {
@@ -1286,18 +1486,18 @@
               }
             },
             "relations": {
-              "bookings": {
+              "cars": {
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
                     "id"
                   ],
                   "targetFields": [
-                    "carId"
+                    "modelId"
                   ]
                 },
                 "to": {
-                  "model": "Booking",
+                  "model": "Car",
                   "namespace": "public"
                 }
               },
@@ -1308,42 +1508,11 @@
                     "id"
                   ],
                   "targetFields": [
-                    "carId"
+                    "modelId"
                   ]
                 },
                 "to": {
-                  "model": "CarImage",
-                  "namespace": "public"
-                }
-              },
-              "location": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "locationId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Location",
-                  "namespace": "public"
-                }
-              },
-              "options": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "carId"
-                  ]
-                },
-                "to": {
-                  "model": "CarOption",
+                  "model": "CarModelImage",
                   "namespace": "public"
                 }
               },
@@ -1354,11 +1523,11 @@
                     "id"
                   ],
                   "targetFields": [
-                    "carId"
+                    "modelId"
                   ]
                 },
                 "to": {
-                  "model": "CarRate",
+                  "model": "CarModelRate",
                   "namespace": "public"
                 }
               }
@@ -1371,14 +1540,8 @@
                 "category": {
                   "column": "category"
                 },
-                "color": {
-                  "column": "color"
-                },
                 "createdAt": {
                   "column": "createdAt"
-                },
-                "deletedAt": {
-                  "column": "deletedAt"
                 },
                 "description": {
                   "column": "description"
@@ -1395,26 +1558,14 @@
                 "id": {
                   "column": "id"
                 },
-                "licensePlate": {
-                  "column": "licensePlate"
-                },
-                "locationId": {
-                  "column": "locationId"
-                },
                 "luggageCapacity": {
                   "column": "luggageCapacity"
-                },
-                "mileageKm": {
-                  "column": "mileageKm"
                 },
                 "model": {
                   "column": "model"
                 },
                 "seats": {
                   "column": "seats"
-                },
-                "status": {
-                  "column": "status"
                 },
                 "transmission": {
                   "column": "transmission"
@@ -1427,10 +1578,10 @@
                 }
               },
               "namespaceId": "public",
-              "table": "cars"
+              "table": "car_models"
             }
           },
-          "CarImage": {
+          "CarModelImage": {
             "fields": {
               "altText": {
                 "nullable": true,
@@ -1440,13 +1591,6 @@
                   "typeParams": {
                     "length": 200
                   }
-                }
-              },
-              "carId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
                 }
               },
               "createdAt": {
@@ -1473,6 +1617,13 @@
                   "kind": "scalar"
                 }
               },
+              "modelId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "sortOrder": {
                 "nullable": false,
                 "type": {
@@ -1492,19 +1643,19 @@
               }
             },
             "relations": {
-              "car": {
+              "carModel": {
                 "cardinality": "N:1",
                 "nullable": false,
                 "on": {
                   "localFields": [
-                    "carId"
+                    "modelId"
                   ],
                   "targetFields": [
                     "id"
                   ]
                 },
                 "to": {
-                  "model": "Car",
+                  "model": "CarModel",
                   "namespace": "public"
                 }
               }
@@ -1513,9 +1664,6 @@
               "fields": {
                 "altText": {
                   "column": "altText"
-                },
-                "carId": {
-                  "column": "carId"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -1526,6 +1674,9 @@
                 "isPrimary": {
                   "column": "isPrimary"
                 },
+                "modelId": {
+                  "column": "modelId"
+                },
                 "sortOrder": {
                   "column": "sortOrder"
                 },
@@ -1534,7 +1685,161 @@
                 }
               },
               "namespaceId": "public",
-              "table": "car_images"
+              "table": "car_model_images"
+            }
+          },
+          "CarModelRate": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "currencyCode": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/char@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 3
+                  }
+                }
+              },
+              "dailyRate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "effectiveFrom": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "effectiveTo": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "hourlyRate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "modelId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "carModel": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "modelId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CarModel",
+                  "namespace": "public"
+                }
+              },
+              "createdBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "createdById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "currencyCode": {
+                  "column": "currencyCode"
+                },
+                "dailyRate": {
+                  "column": "dailyRate"
+                },
+                "effectiveFrom": {
+                  "column": "effectiveFrom"
+                },
+                "effectiveTo": {
+                  "column": "effectiveTo"
+                },
+                "hourlyRate": {
+                  "column": "hourlyRate"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "modelId": {
+                  "column": "modelId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "car_model_rates"
             }
           },
           "CarOption": {
@@ -1710,160 +2015,6 @@
               },
               "namespaceId": "public",
               "table": "car_options"
-            }
-          },
-          "CarRate": {
-            "fields": {
-              "carId": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
-              "createdAt": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
-              "createdById": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              },
-              "currencyCode": {
-                "nullable": false,
-                "type": {
-                  "codecId": "sql/char@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 3
-                  }
-                }
-              },
-              "dailyRate": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/numeric@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                }
-              },
-              "effectiveFrom": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
-              "effectiveTo": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
-              "hourlyRate": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/numeric@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                }
-              },
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/uuid@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {
-              "car": {
-                "cardinality": "N:1",
-                "nullable": false,
-                "on": {
-                  "localFields": [
-                    "carId"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "Car",
-                  "namespace": "public"
-                }
-              },
-              "createdBy": {
-                "cardinality": "N:1",
-                "nullable": true,
-                "on": {
-                  "localFields": [
-                    "createdById"
-                  ],
-                  "targetFields": [
-                    "id"
-                  ]
-                },
-                "to": {
-                  "model": "User",
-                  "namespace": "public"
-                }
-              }
-            },
-            "storage": {
-              "fields": {
-                "carId": {
-                  "column": "carId"
-                },
-                "createdAt": {
-                  "column": "createdAt"
-                },
-                "createdById": {
-                  "column": "createdById"
-                },
-                "currencyCode": {
-                  "column": "currencyCode"
-                },
-                "dailyRate": {
-                  "column": "dailyRate"
-                },
-                "effectiveFrom": {
-                  "column": "effectiveFrom"
-                },
-                "effectiveTo": {
-                  "column": "effectiveTo"
-                },
-                "hourlyRate": {
-                  "column": "hourlyRate"
-                },
-                "id": {
-                  "column": "id"
-                }
-              },
-              "namespaceId": "public",
-              "table": "car_rates"
             }
           },
           "Country": {
@@ -2259,6 +2410,16 @@
                   "kind": "scalar"
                 }
               },
+              "inputType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "AddOnInputType"
+                  }
+                }
+              },
               "isActive": {
                 "nullable": false,
                 "type": {
@@ -2317,6 +2478,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "inputType": {
+                  "column": "inputType"
                 },
                 "isActive": {
                   "column": "isActive"
@@ -2383,6 +2547,21 @@
               }
             },
             "relations": {
+              "rolePermissions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "roleId"
+                  ]
+                },
+                "to": {
+                  "model": "RolePermission",
+                  "namespace": "public"
+                }
+              },
               "userRoles": {
                 "cardinality": "1:N",
                 "on": {
@@ -2419,6 +2598,70 @@
               },
               "namespaceId": "public",
               "table": "roles"
+            }
+          },
+          "RolePermission": {
+            "fields": {
+              "grantedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "permission": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 100
+                  }
+                }
+              },
+              "roleId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "role": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "roleId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Role",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "grantedAt": {
+                  "column": "grantedAt"
+                },
+                "permission": {
+                  "column": "permission"
+                },
+                "roleId": {
+                  "column": "roleId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "role_permissions"
             }
           },
           "User": {
@@ -2548,7 +2791,7 @@
                   ]
                 },
                 "to": {
-                  "model": "CarRate",
+                  "model": "CarModelRate",
                   "namespace": "public"
                 }
               },
@@ -2951,6 +3194,14 @@
       "public": {
         "entries": {
           "native_enum": {
+            "AddOnInputType": {
+              "kind": "postgres-enum",
+              "members": [
+                "CHECKBOX",
+                "QUANTITY"
+              ],
+              "typeName": "AddOnInputType"
+            },
             "AuditAction": {
               "kind": "postgres-enum",
               "members": [
@@ -3279,6 +3530,24 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "inputType": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "default": {
+                    "kind": "literal",
+                    "value": "QUANTITY"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "AddOnInputType"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AddOnInputType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
                 "name": {
                   "codecId": "sql/varchar@1",
                   "dataType": "pg/varchar",
@@ -3509,6 +3778,14 @@
             },
             "bookings": {
               "columns": {
+                "actualReturnAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "adminNote": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -3650,6 +3927,24 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "lateFee": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "lateFeeSuggested": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 },
                 "optionsAmount": {
                   "codecId": "pg/numeric@1",
@@ -3925,7 +4220,7 @@
               },
               "uniques": []
             },
-            "car_images": {
+            "car_model_images": {
               "columns": {
                 "altText": {
                   "codecId": "sql/varchar@1",
@@ -3934,11 +4229,6 @@
                   "typeParams": {
                     "length": 200
                   }
-                },
-                "carId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
                 },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -3966,6 +4256,11 @@
                   },
                   "nullable": false
                 },
+                "modelId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
                 "sortOrder": {
                   "codecId": "pg/int2@1",
                   "dataType": "pg/int2",
@@ -3987,33 +4282,321 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "car_images_carId_sortOrder_idx"
+                    "name": "car_model_images_modelId_sortOrder_idx"
                   },
                   "onDelete": "cascade",
                   "onUpdate": "cascade",
                   "source": {
                     "columns": [
-                      "carId"
+                      "modelId"
                     ],
                     "namespaceId": "public",
-                    "tableName": "car_images"
+                    "tableName": "car_model_images"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "cars"
+                    "tableName": "car_models"
                   }
                 }
               ],
               "indexes": [
                 {
                   "columns": [
-                    "carId",
+                    "modelId",
                     "sortOrder"
                   ],
-                  "name": "car_images_carId_sortOrder_idx",
+                  "name": "car_model_images_modelId_sortOrder_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "car_model_rates": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "createdById": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "currencyCode": {
+                  "codecId": "sql/char@1",
+                  "dataType": "pg/char",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "dailyRate": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "effectiveFrom": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "effectiveTo": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "hourlyRate": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "modelId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "car_model_rates_modelId_currencyCode_effectiveFrom_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "modelId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "car_model_rates"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "car_models"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "createdById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "car_model_rates"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "modelId",
+                    "currencyCode",
+                    "effectiveFrom"
+                  ],
+                  "name": "car_model_rates_modelId_currencyCode_effectiveFrom_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "car_models": {
+              "columns": {
+                "brand": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 50
+                  }
+                },
+                "category": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "CarCategory"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CarCategory",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "description": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "doors": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                },
+                "features": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": true
+                  },
+                  "nullable": true
+                },
+                "fuelType": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "FuelType"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "FuelType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "luggageCapacity": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "model": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 80
+                  }
+                },
+                "seats": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                },
+                "transmission": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "Transmission"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Transmission",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "year": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "brand",
+                    "model",
+                    "year"
+                  ],
+                  "name": "car_models_brand_model_year_key",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "category"
+                  ],
+                  "name": "car_models_category_idx",
                   "unique": false
                 }
               ],
@@ -4183,164 +4766,8 @@
               },
               "uniques": []
             },
-            "car_rates": {
-              "columns": {
-                "carId": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
-                "createdAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "default": {
-                    "expression": "now()",
-                    "kind": "function"
-                  },
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
-                "createdById": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": true
-                },
-                "currencyCode": {
-                  "codecId": "sql/char@1",
-                  "dataType": "pg/char",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 3
-                  }
-                },
-                "dailyRate": {
-                  "codecId": "pg/numeric@1",
-                  "dataType": "pg/numeric",
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                },
-                "effectiveFrom": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "default": {
-                    "expression": "now()",
-                    "kind": "function"
-                  },
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
-                "effectiveTo": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": true,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
-                "hourlyRate": {
-                  "codecId": "pg/numeric@1",
-                  "dataType": "pg/numeric",
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 12,
-                    "scale": 2
-                  }
-                },
-                "id": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [
-                {
-                  "index": {
-                    "name": "car_rates_carId_effectiveFrom_idx"
-                  },
-                  "onDelete": "cascade",
-                  "onUpdate": "cascade",
-                  "source": {
-                    "columns": [
-                      "carId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "car_rates"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "cars"
-                  }
-                },
-                {
-                  "onDelete": "setNull",
-                  "onUpdate": "cascade",
-                  "source": {
-                    "columns": [
-                      "createdById"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "car_rates"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "users"
-                  }
-                }
-              ],
-              "indexes": [
-                {
-                  "columns": [
-                    "carId",
-                    "effectiveFrom"
-                  ],
-                  "name": "car_rates_carId_effectiveFrom_idx",
-                  "unique": false
-                }
-              ],
-              "primaryKey": {
-                "columns": [
-                  "id"
-                ]
-              },
-              "uniques": []
-            },
             "cars": {
               "columns": {
-                "brand": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 50
-                  }
-                },
-                "category": {
-                  "codecId": "pg/enum@1",
-                  "dataType": "pg/enum",
-                  "nullable": false,
-                  "typeParams": {
-                    "typeName": "CarCategory"
-                  },
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "CarCategory",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
-                },
                 "color": {
                   "codecId": "sql/varchar@1",
                   "dataType": "pg/varchar",
@@ -4369,42 +4796,6 @@
                     "precision": 3
                   }
                 },
-                "description": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
-                "doors": {
-                  "codecId": "pg/int2@1",
-                  "dataType": "pg/int2",
-                  "nullable": false
-                },
-                "features": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "default": {
-                    "kind": "literal",
-                    "value": []
-                  },
-                  "many": {
-                    "elementNullable": true
-                  },
-                  "nullable": true
-                },
-                "fuelType": {
-                  "codecId": "pg/enum@1",
-                  "dataType": "pg/enum",
-                  "nullable": false,
-                  "typeParams": {
-                    "typeName": "FuelType"
-                  },
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "FuelType",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
-                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -4423,31 +4814,14 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
-                "luggageCapacity": {
-                  "codecId": "pg/int2@1",
-                  "dataType": "pg/int2",
-                  "default": {
-                    "kind": "literal",
-                    "value": 0
-                  },
-                  "nullable": false
-                },
                 "mileageKm": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": true
                 },
-                "model": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 80
-                  }
-                },
-                "seats": {
-                  "codecId": "pg/int2@1",
-                  "dataType": "pg/int2",
+                "modelId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
                   "nullable": false
                 },
                 "status": {
@@ -4468,20 +4842,6 @@
                     "plane": "storage"
                   }
                 },
-                "transmission": {
-                  "codecId": "pg/enum@1",
-                  "dataType": "pg/enum",
-                  "nullable": false,
-                  "typeParams": {
-                    "typeName": "Transmission"
-                  },
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "Transmission",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
-                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -4489,14 +4849,30 @@
                   "typeParams": {
                     "precision": 3
                   }
-                },
-                "year": {
-                  "codecId": "pg/int2@1",
-                  "dataType": "pg/int2",
-                  "nullable": false
                 }
               },
               "foreignKeys": [
+                {
+                  "index": {
+                    "name": "cars_modelId_idx"
+                  },
+                  "onDelete": "restrict",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "modelId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "cars"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "car_models"
+                  }
+                },
                 {
                   "index": {
                     "name": "cars_locationId_status_idx"
@@ -4522,13 +4898,6 @@
               "indexes": [
                 {
                   "columns": [
-                    "category"
-                  ],
-                  "name": "cars_category_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
                     "deletedAt"
                   ],
                   "name": "cars_deletedAt_idx",
@@ -4547,6 +4916,13 @@
                     "status"
                   ],
                   "name": "cars_locationId_status_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "modelId"
+                  ],
+                  "name": "cars_modelId_idx",
                   "unique": false
                 }
               ],
@@ -4841,6 +5217,24 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "inputType": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "default": {
+                    "kind": "literal",
+                    "value": "QUANTITY"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "AddOnInputType"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AddOnInputType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
                 "isActive": {
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
@@ -4880,6 +5274,63 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "role_permissions": {
+              "columns": {
+                "grantedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "permission": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 100
+                  }
+                },
+                "roleId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "roleId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "role_permissions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "roles"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "roleId",
+                  "permission"
                 ]
               },
               "uniques": []
@@ -5291,6 +5742,13 @@
             }
           },
           "valueSet": {
+            "AddOnInputType": {
+              "kind": "valueSet",
+              "values": [
+                "CHECKBOX",
+                "QUANTITY"
+              ]
+            },
             "AuditAction": {
               "kind": "valueSet",
               "values": [
@@ -5375,10 +5833,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "743ff1bd6bfb129ea97df1acc14ca90bbf355d8f751b6b929c4d2873e3108b88"
+    "storageHash": "6ef5ebce75a351c0771c2c2af8d0db36f76faf4ab6ad7280945cb5974a51bbd3"
   },
   "execution": {
-    "executionHash": "340493d8f254d75f66fa178b26a013280a63f5ac04bcf4045dd1e91f99551d26",
+    "executionHash": "08f54518ef953150906154fd13f802eddee5f8ab3eb53ecb3f6f34f430024188",
     "mutations": {
       "defaults": [
         {
@@ -5522,7 +5980,7 @@
             }
           },
           "ref": {
-            "entry": "car_images",
+            "entry": "car_model_images",
             "field": "createdAt",
             "namespace": "public"
           }
@@ -5533,7 +5991,7 @@
             "kind": "generator"
           },
           "ref": {
-            "entry": "car_images",
+            "entry": "car_model_images",
             "field": "id",
             "namespace": "public"
           }
@@ -5547,53 +6005,7 @@
             }
           },
           "ref": {
-            "entry": "car_options",
-            "field": "createdAt",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "uuidv4",
-            "kind": "generator"
-          },
-          "ref": {
-            "entry": "car_options",
-            "field": "id",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "onUpdate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "car_options",
-            "field": "updatedAt",
-            "namespace": "public"
-          }
-        },
-        {
-          "onCreate": {
-            "id": "timestampNow",
-            "kind": "generator",
-            "params": {
-              "precision": 3
-            }
-          },
-          "ref": {
-            "entry": "car_rates",
+            "entry": "car_model_rates",
             "field": "createdAt",
             "namespace": "public"
           }
@@ -5607,7 +6019,7 @@
             }
           },
           "ref": {
-            "entry": "car_rates",
+            "entry": "car_model_rates",
             "field": "effectiveFrom",
             "namespace": "public"
           }
@@ -5618,8 +6030,100 @@
             "kind": "generator"
           },
           "ref": {
-            "entry": "car_rates",
+            "entry": "car_model_rates",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "car_models",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "car_models",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "car_models",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "car_options",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "car_options",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "car_options",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },
@@ -5804,6 +6308,20 @@
           "ref": {
             "entry": "rental_options",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "role_permissions",
+            "field": "grantedAt",
             "namespace": "public"
           }
         },

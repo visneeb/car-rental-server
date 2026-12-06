@@ -12,7 +12,7 @@ model User {
   // Back-office relations
   reviewedBookings     Booking[]              @relation("BookingReviewer")
   bookingStatusChanges BookingStatusHistory[] @relation("BookingStatusChangedBy")
-  createdCarRates      CarRate[]              @relation("CarRateCreatedBy")
+  createdCarRates      CarModelRate[]                     @relation("CarRateCreatedBy")
   auditLogs            AuditLog[]
 
   lastLoginAt DateTime? @db.Timestamptz(3)

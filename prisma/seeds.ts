@@ -1,16 +1,19 @@
 // Sample data for local development. Wipes all app tables, then inserts fresh data.
 // Run: npm run db:seed
 import { db } from "../src/config/database";
+import { env } from "../src/config/env";
+import type { AddOnInputType } from "../src/modules/add-ons/add-on.types";
 import {
   billablePeriod,
   fromCents,
-  optionUnits,
-  rentalCents,
+  quote,
   toCents,
   type OptionPricingUnit,
-} from "../src/services/pricing";
+} from "../src/modules/pricing/pricing.service";
+import { addBookingConstraints } from "./constraints";
+import { PERMISSION_KEYS } from "../src/modules/roles/role.types";
 import { hashPassword } from "../src/utils/password";
-import { localParts, zonedTimeToUtc } from "../src/utils/timezone";
+import { localParts, zonedTimeToUtc } from "../src/utils/date-time";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Currency = "THB" | "JPY" | "USD" | "AUD";
@@ -23,6 +26,7 @@ type BookingStatus =
   | "COMPLETED"
   | "NO_SHOW";
 
+const SUPER_ADMIN_PASSWORD = "SuperAdmin@123";
 const ADMIN_PASSWORD = "Admin@12345";
 const CUSTOMER_PASSWORD = "Customer@123";
 
@@ -538,6 +542,26 @@ const cars: CarSeed[] = [
   },
 ];
 
+// More units of models above, so the catalog has several cars per model.
+const sameModel = (plate: string, changes: Partial<CarSeed>): CarSeed => ({
+  ...cars.find((c) => c.plate === plate)!,
+  ...changes,
+});
+cars.push(
+  sameModel("1กข 1234", { plate: "1กข 1235", color: "Red", mileageKm: 9000 }),
+  sameModel("1กข 1234", {
+    plate: "1กข 1236",
+    color: "Grey",
+    mileageKm: 21000,
+    status: "MAINTENANCE",
+  }),
+  sameModel("2กค 5678", {
+    plate: "2กค 5679",
+    color: "White",
+    mileageKm: 15000,
+  }),
+);
+
 const customers = [
   {
     email: "somchai@example.com",
@@ -700,6 +724,9 @@ const bookings: BookingSeed[] = [
 
 // ---------------------------------------------------------------- helpers
 
+const inputTypeFor = (o: { maxQuantity: number }): AddOnInputType =>
+  o.maxQuantity === 1 ? "CHECKBOX" : "QUANTITY";
+
 function localDateTime(
   [dayOffset, time]: [number, string],
   timeZone: string,
@@ -719,9 +746,10 @@ async function wipe(tx: Tx) {
   await t.BookingOption.where((m) => m.id.isNotNull()).deleteAll();
   await t.Booking.where((m) => m.id.isNotNull()).deleteAll();
   await t.CarOption.where((m) => m.id.isNotNull()).deleteAll();
-  await t.CarRate.where((m) => m.id.isNotNull()).deleteAll();
-  await t.CarImage.where((m) => m.id.isNotNull()).deleteAll();
   await t.Car.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModelRate.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModelImage.where((m) => m.id.isNotNull()).deleteAll();
+  await t.CarModel.where((m) => m.id.isNotNull()).deleteAll();
   await t.RentalOption.where((m) => m.id.isNotNull()).deleteAll();
   await t.Location.where((m) => m.id.isNotNull()).deleteAll();
   await t.Country.where((m) => m.id.isNotNull()).deleteAll();
@@ -738,21 +766,43 @@ async function wipe(tx: Tx) {
 async function seed(tx: Tx) {
   const t = tx.orm.public;
   await wipe(tx);
+  await addBookingConstraints(tx); // after the wipe, so old rows can't block them
 
   // Roles & users
+  const superAdminRole = await t.Role.create({
+    name: "SUPER_ADMIN",
+    description: "Full access; passes every role check",
+  });
   const adminRole = await t.Role.create({
     name: "ADMIN",
     description: "Back-office staff: cars, bookings, members, reports",
   });
+  for (const permission of PERMISSION_KEYS)
+    await t.RolePermission.create({ roleId: adminRole.id, permission });
   const customerRole = await t.Role.create({
     name: "CUSTOMER",
     description: "Can browse cars and make bookings",
   });
 
-  const [adminHash, customerHash] = await Promise.all([
+  const [superAdminHash, adminHash, customerHash] = await Promise.all([
+    hashPassword(SUPER_ADMIN_PASSWORD),
     hashPassword(ADMIN_PASSWORD),
     hashPassword(CUSTOMER_PASSWORD),
   ]);
+
+  const superAdmin = await t.User.create({
+    email: "superadmin@carrental.local",
+  });
+  await t.UserCredential.create({
+    userId: superAdmin.id,
+    passwordHash: superAdminHash,
+  });
+  await t.UserProfile.create({
+    userId: superAdmin.id,
+    firstName: "Super",
+    lastName: "Admin",
+  });
+  await t.UserRole.create({ userId: superAdmin.id, roleId: superAdminRole.id });
 
   const admin = await t.User.create({
     email: "admin@carrental.local",
@@ -832,65 +882,85 @@ async function seed(tx: Tx) {
           code: o.code,
           name: o.name,
           description: o.description,
+          inputType: inputTypeFor(o),
         })
       ).id,
     );
   }
 
-  // Cars with images, current rate and offered options
+  // Car models (with images and a price per currency), then the cars and their options
+  type Rate = { hourlyRate: string; dailyRate: string };
   type CarRow = {
     id: string;
     locationCode: string;
-    rate: { hourlyRate: string; dailyRate: string };
+    rate: Rate;
     options: Map<string, { id: string; price: string }>;
   };
   const carRows = new Map<string, CarRow>();
+  const modelIds = new Map<string, string>();
+  const modelRates = new Map<string, Rate>(); // key: model id + currency
   const rateStart = new Date(Date.now() - 365 * 24 * 3600 * 1000); // covers every seeded booking
   for (const c of cars) {
     const loc = locationRows.get(c.location)!;
+    // Cars with the same brand, model and year share one model; the first entry supplies its details.
+    const key = `${c.brand}|${c.model}|${c.year}`;
+    let modelId = modelIds.get(key);
+    if (!modelId) {
+      modelId = (
+        await t.CarModel.create({
+          brand: c.brand,
+          model: c.model,
+          year: c.year,
+          category: c.category,
+          transmission: c.transmission,
+          fuelType: c.fuelType,
+          seats: c.seats,
+          doors: c.doors,
+          luggageCapacity: c.luggage,
+          features: c.features,
+          description: c.description,
+        })
+      ).id;
+      modelIds.set(key, modelId);
+
+      const label = encodeURIComponent(`${c.brand} ${c.model}`);
+      await t.CarModelImage.create({
+        modelId,
+        url: `https://placehold.co/1200x750/png?text=${label}`,
+        altText: `${c.brand} ${c.model} front view`,
+        sortOrder: 0,
+        isPrimary: true,
+      });
+      await t.CarModelImage.create({
+        modelId,
+        url: `https://placehold.co/1200x750/png?text=${label}+Interior`,
+        altText: `${c.brand} ${c.model} interior`,
+        sortOrder: 1,
+        isPrimary: false,
+      });
+    }
+
+    let rate = modelRates.get(modelId + loc.currency);
+    if (!rate) {
+      rate = await t.CarModelRate.create({
+        modelId,
+        currencyCode: loc.currency,
+        hourlyRate: fromCents(toCents(c.hourly)),
+        dailyRate: fromCents(toCents(c.daily)),
+        effectiveFrom: rateStart,
+        createdById: admin.id,
+      });
+      modelRates.set(modelId + loc.currency, rate);
+    }
+
     const car = await t.Car.create({
+      modelId,
       locationId: loc.id,
-      brand: c.brand,
-      model: c.model,
-      year: c.year,
-      category: c.category,
-      transmission: c.transmission,
-      fuelType: c.fuelType,
-      seats: c.seats,
-      doors: c.doors,
-      luggageCapacity: c.luggage,
       color: c.color,
       licensePlate: c.plate,
       mileageKm: c.mileageKm,
-      features: c.features,
-      description: c.description,
       status: c.status ?? "AVAILABLE",
       deletedAt: c.status === "RETIRED" ? new Date() : null,
-    });
-
-    const label = encodeURIComponent(`${c.brand} ${c.model}`);
-    await t.CarImage.create({
-      carId: car.id,
-      url: `https://placehold.co/1200x750/png?text=${label}`,
-      altText: `${c.brand} ${c.model} front view`,
-      sortOrder: 0,
-      isPrimary: true,
-    });
-    await t.CarImage.create({
-      carId: car.id,
-      url: `https://placehold.co/1200x750/png?text=${label}+Interior`,
-      altText: `${c.brand} ${c.model} interior`,
-      sortOrder: 1,
-      isPrimary: false,
-    });
-
-    const rate = await t.CarRate.create({
-      carId: car.id,
-      currencyCode: loc.currency,
-      hourlyRate: fromCents(toCents(c.hourly)),
-      dailyRate: fromCents(toCents(c.daily)),
-      effectiveFrom: rateStart,
-      createdById: admin.id,
     });
 
     const offered = new Map<string, { id: string; price: string }>();
@@ -925,30 +995,27 @@ async function seed(tx: Tx) {
     const returnAt = localDateTime(b.return, pickupLoc.timezone);
     const period = billablePeriod(pickupAt, returnAt, pickupLoc.timezone);
 
-    const lines = Object.entries(b.options ?? {}).map(([code, quantity]) => {
+    const selected = Object.entries(b.options ?? {}).map(([code, quantity]) => {
       const offered = car.options.get(code);
       if (!offered) throw new Error(`Car ${b.plate} does not offer ${code}`);
       const def = rentalOptions.find((o) => o.code === code)!;
-      const totalCents =
-        toCents(offered.price) * quantity * optionUnits(def.unit, period);
       return {
         carOptionId: offered.id,
         name: def.name,
+        inputType: inputTypeFor(def),
         pricingUnit: def.unit,
         unitPrice: offered.price,
         quantity,
-        totalPrice: fromCents(totalCents),
-        totalCents,
       };
     });
-    const rentalAmount = rentalCents(period, car.rate);
-    const optionsAmount = lines.reduce((sum, l) => sum + l.totalCents, 0);
+    const { options: lines, ...price } = quote(period, car.rate, selected);
 
+    // Pending ones are made recent, or the server would expire them as soon as it starts.
+    const anHourAgo = Date.now() - 3600 * 1000;
     const createdAt = new Date(
-      Math.min(
-        pickupAt.getTime() - 3 * 24 * 3600 * 1000,
-        Date.now() - 3600 * 1000,
-      ),
+      b.status === "PENDING"
+        ? anHourAgo
+        : Math.min(pickupAt.getTime() - 3 * 24 * 3600 * 1000, anHourAgo),
     );
     const reviewedAt = new Date(createdAt.getTime() + 2 * 3600 * 1000);
     const reviewed = b.status !== "PENDING" && b.status !== "CANCELLED";
@@ -969,15 +1036,7 @@ async function seed(tx: Tx) {
       driverLicenseCountry: user.licenseCountry,
       status: b.status,
       currencyCode: pickupLoc.currency,
-      hourlyRate: car.rate.hourlyRate,
-      dailyRate: car.rate.dailyRate,
-      billedDays: period.days,
-      billedHours: period.hours,
-      rentalAmount: fromCents(rentalAmount),
-      optionsAmount: fromCents(optionsAmount),
-      discountAmount: "0.00",
-      taxAmount: "0.00",
-      totalAmount: fromCents(rentalAmount + optionsAmount),
+      ...price,
       customerNote: b.note ?? null,
       reviewedById: reviewed ? admin.id : null,
       reviewedAt: reviewed ? reviewedAt : null,
@@ -988,7 +1047,7 @@ async function seed(tx: Tx) {
       updatedAt: reviewed ? reviewedAt : createdAt,
     });
 
-    for (const { totalCents: _, ...line } of lines)
+    for (const line of lines)
       await t.BookingOption.create({ bookingId: booking.id, ...line });
 
     // Status trail: PENDING -> (APPROVED -> IN_PROGRESS ->) final status
@@ -1033,9 +1092,10 @@ async function seed(tx: Tx) {
   }
 
   return {
-    users: customers.length + 1,
+    users: customers.length + 2,
     countries: countries.length,
     locations: locations.length,
+    carModels: modelIds.size,
     cars: cars.length,
     options: rentalOptions.length,
     bookings: bookings.length,
@@ -1043,10 +1103,20 @@ async function seed(tx: Tx) {
 }
 
 async function main() {
-  if (process.env["NODE_ENV"] === "production")
-    throw new Error("Refusing to seed: this script wipes all data.");
+  // The host check holds even when NODE_ENV is wrong on a real server pointing at a remote database.
+  const { hostname } = new URL(process.env["DATABASE_URL"]!);
+  if (
+    env.NODE_ENV === "production" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(hostname)
+  )
+    throw new Error(
+      "Refusing to seed: this script wipes all data and runs only against a local, non-production database.",
+    );
   const counts = await db.transaction(seed);
   console.log("Seeded:", counts);
+  console.log(
+    `Super admin:     superadmin@carrental.local / ${SUPER_ADMIN_PASSWORD}`,
+  );
   console.log(`Admin login:     admin@carrental.local / ${ADMIN_PASSWORD}`);
   console.log(
     `Customer logins: ${customers
